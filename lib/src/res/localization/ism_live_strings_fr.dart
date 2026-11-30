@@ -281,7 +281,8 @@ const Map<String, String> ismLiveStringsFr = {
   'timeoutErrorTitle': 'Erreur de délai d\'attente',
   'argumentErrorTitle': 'Erreur d\'argument',
   'internetErrorTitle': 'Erreur Internet',
-  'videoFailedToLoad': 'Échec du chargement de la vidéo',
+  'videoFailedToLoad':
+      'Oups ! Nous n\'avons pas pu charger cette vidéo.\nUn problème est survenu lors du chargement de la vidéo. Veuillez réessayer.',
   'tapToRetry': 'Appuyez pour réessayer',
   'videoPlayerError': 'Erreur du lecteur vidéo',
   'unableToFetchAccountToken':

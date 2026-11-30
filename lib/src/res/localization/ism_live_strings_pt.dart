@@ -281,7 +281,8 @@ const Map<String, String> ismLiveStringsPt = {
   'timeoutErrorTitle': 'Erro de tempo esgotado',
   'argumentErrorTitle': 'Erro de argumento',
   'internetErrorTitle': 'Erro de internet',
-  'videoFailedToLoad': 'Falha ao carregar o vídeo',
+  'videoFailedToLoad':
+      'Ops! Não conseguimos carregar este vídeo.\nAlgo deu errado ao carregar o vídeo. Tente novamente.',
   'tapToRetry': 'Toque para tentar novamente',
   'videoPlayerError': 'Erro do player de vídeo',
   'unableToFetchAccountToken':
