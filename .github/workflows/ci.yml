@@ -49,9 +49,6 @@ jobs:
 
       - name: Build debug APK
         working-directory: example
-        # secrets.json is a gitignored Flutter asset (see example/pubspec.yaml).
-        # The example file is empty and only exists so that asset path resolves.
-        # Local runs with a filled secrets.json load it via AppConstants.load.
-        run: |
-          cp secrets.json.example secrets.json
-          flutter build apk --debug --dart-define-from-file=secrets.json
+        # secrets.json.example has empty placeholders; enough to compile.
+        # Real runs use --dart-define-from-file=secrets.json (gitignored).
+        run: flutter build apk --debug --dart-define-from-file=secrets.json.example
