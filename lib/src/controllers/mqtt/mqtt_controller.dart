@@ -225,6 +225,9 @@ class IsmLiveMqttController extends GetxController {
     if (v is num) {
       return v.toInt();
     }
+    if (v is String) {
+      return int.tryParse(v);
+    }
     return null;
   }
 

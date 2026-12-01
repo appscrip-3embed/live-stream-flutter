@@ -259,11 +259,21 @@ class IsmLiveStreamViewModel {
     }
   }
 
+  int? _toInt(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  /// Fetches a page of viewers.
+  ///
+  /// [onViewersCount] receives the response's `viewersCount`, if it has one.
   Future<List<IsmLiveViewerModel>> getStreamViewer({
     required String streamId,
     required int limit,
     required int skip,
     String? searchTag,
+    void Function(int count)? onViewersCount,
   }) async {
     try {
       var res = await _repository.getStreamViewer(
@@ -276,7 +286,13 @@ class IsmLiveStreamViewModel {
         return [];
       }
 
-      var list = jsonDecode(res.data)['viewers'] as List? ?? [];
+      final decoded = jsonDecode(res.data);
+      final count = _toInt(decoded['viewersCount']);
+      if (count != null) {
+        onViewersCount?.call(count);
+      }
+
+      var list = decoded['viewers'] as List? ?? [];
 
       return list
           .map((e) => IsmLiveViewerModel.fromMap(e as Map<String, dynamic>))
@@ -290,7 +306,8 @@ class IsmLiveStreamViewModel {
   /// Fetches the latest aggregate viewer count for a stream.
   ///
   /// Uses the viewer listing endpoint with minimal payload and supports
-  /// multiple backend key variants to stay backward compatible.
+  /// multiple backend key variants to stay backward compatible. Returns `null`
+  /// if there is no count; the list length is only the size of one page.
   Future<int?> getStreamViewerCount({
     required String streamId,
   }) async {
@@ -309,29 +326,11 @@ class IsmLiveStreamViewModel {
         return null;
       }
 
-      int? toInt(dynamic value) {
-        if (value == null) return null;
-        if (value is int) return value;
-        if (value is num) return value.toInt();
-        if (value is String) return int.tryParse(value);
-        return null;
-      }
-
-      final count = toInt(decoded['viewersCount']) ??
-          toInt(decoded['viewerCount']) ??
-          toInt(decoded['count']) ??
-          toInt(decoded['totalCount']) ??
-          toInt(decoded['totalViewers']);
-
-      if (count != null) {
-        return count;
-      }
-
-      final viewers = decoded['viewers'];
-      if (viewers is List) {
-        return viewers.length;
-      }
-      return null;
+      return _toInt(decoded['viewersCount']) ??
+          _toInt(decoded['viewerCount']) ??
+          _toInt(decoded['count']) ??
+          _toInt(decoded['totalCount']) ??
+          _toInt(decoded['totalViewers']);
     } catch (e, st) {
       IsmLiveLog.error(e, st);
       return null;

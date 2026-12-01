@@ -390,10 +390,20 @@ mixin StreamAPIMixin {
     required int skip,
     String? searchTag,
   }) async {
+    final previousCount = _controller.liveStreamViewersCount.value;
     var res = await _controller.viewModel.getStreamViewer(
       streamId: streamId,
       limit: limit,
       skip: skip,
+      onViewersCount: (count) {
+        // Skip if the stream changed, or the count changed (e.g. from MQTT)
+        // while this request was in progress.
+        if (skip == 0 &&
+            _controller.streamId == streamId &&
+            _controller.liveStreamViewersCount.value == previousCount) {
+          _controller.liveStreamViewersCount.value = count;
+        }
+      },
     );
     await _controller.addViewers(res, skip == 0);
     _controller.update([IsmLiveStreamView.updateId]);

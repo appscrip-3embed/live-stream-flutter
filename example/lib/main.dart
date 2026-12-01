@@ -20,6 +20,9 @@ Rx<IsmLiveConfigData?> kConfigData = Rx<IsmLiveConfigData?>(null);
 
 Future<void> _setup() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Bundled example/secrets.json. Must run before login so licenseKey and
+  // appSecret are on the authenticate headers. See AppConstants.load.
+  await AppConstants.load();
   Get.lazyPut(SharedPreferencesManager.new);
   IsmLiveUtility.navigatorKey = kNavigatorKey;
   await Future.wait([

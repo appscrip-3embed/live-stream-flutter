@@ -214,11 +214,11 @@ class IsmLiveStreamController extends GetxController
   set streamViewersList(List<IsmLiveViewerModel> value) =>
       _streamViewersList.value = value;
 
-  /// Server/MQTT viewer count; when set (e.g. viewerJoined/viewerLeft), drives header count.
+  /// Viewer count shown in the header. Set from `viewersCount` in the viewers
+  /// API and in MQTT events (e.g. viewerJoined/viewerLeft).
   final Rxn<int> liveStreamViewersCount = Rxn<int>();
 
-  int get streamViewersDisplayCount =>
-      liveStreamViewersCount.value ?? _streamViewersList.length;
+  int get streamViewersDisplayCount => liveStreamViewersCount.value ?? 0;
 
   final RxList<IsmLiveChatModel> _streamMessagesList = <IsmLiveChatModel>[].obs;
   List<IsmLiveChatModel> get streamMessagesList => _streamMessagesList;
