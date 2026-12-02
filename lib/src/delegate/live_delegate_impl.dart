@@ -220,6 +220,79 @@ class IsmLiveDelegate {
     }
   }
 
+  /// Optional host callback for SDK failures (e.g. forward to Sentry).
+  static IsmLiveErrorCallback? onError;
+
+  /// Safely reports an SDK error to [onError] (never throws).
+  ///
+  /// [endpoint] is reduced to its path, [message] (or `exception.toString()`)
+  /// is sanitized and truncated, and [streamId] falls back to the active
+  /// stream when not provided.
+  static void reportError({
+    required IsmLiveErrorSource source,
+    required String operation,
+    required IsmLiveErrorType errorType,
+    String? endpoint,
+    String? method,
+    int? statusCode,
+    int? durationMs,
+    String? message,
+    String? streamId,
+    String? disconnectReason,
+    Object? exception,
+    StackTrace? stackTrace,
+  }) {
+    final cb = onError;
+    if (cb == null) return;
+    try {
+      var resolvedStreamId = streamId;
+      if (resolvedStreamId == null || resolvedStreamId.isEmpty) {
+        try {
+          if (Get.isRegistered<IsmLiveStreamController>()) {
+            resolvedStreamId = Get.find<IsmLiveStreamController>().streamId;
+          }
+        } catch (_) {
+          // best-effort only
+        }
+      }
+
+      var safeException = exception;
+      String? rawExceptionText;
+      if (exception != null) {
+        rawExceptionText = exception.toString();
+        final redacted = IsmLiveSdkError.redact(rawExceptionText);
+        if (redacted != rawExceptionText) {
+          safeException = IsmLiveRedactedException(
+            exception.runtimeType.toString(),
+            redacted,
+          );
+        }
+      }
+
+      final rawMessage = message ?? rawExceptionText;
+      final error = IsmLiveSdkError(
+        source: source,
+        operation: operation,
+        errorType: errorType,
+        endpoint:
+            endpoint == null ? null : IsmLiveSdkError.endpointPath(endpoint),
+        method: method,
+        statusCode: statusCode,
+        durationMs: durationMs,
+        message: rawMessage == null ? null : IsmLiveSdkError.sanitize(rawMessage),
+        streamId: (resolvedStreamId == null || resolvedStreamId.isEmpty)
+            ? null
+            : resolvedStreamId,
+        disconnectReason: disconnectReason,
+        exception: safeException,
+        stackTrace: stackTrace,
+      );
+      cb(error);
+    } catch (e, st) {
+      IsmLiveLog.error('IsmLive onError callback threw: $e', st);
+    }
+  }
+
   static BorderRadius? bottomSheetBorderRadius;
 
   /// Configuration for the Stream Recording Player. Set via [IsmLiveApp.configureInterface].

@@ -2,6 +2,26 @@ part of '../stream_controller.dart';
 
 // LiveKit room connection and deferred-connect completion.
 mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
+  /// Forwards a swallowed connection-flow error to [IsmLiveDelegate.onError].
+  void _reportConnectionError(
+    String operation,
+    Object error,
+    StackTrace stackTrace, {
+    IsmLiveErrorSource source = IsmLiveErrorSource.livekit,
+    IsmLiveErrorType errorType = IsmLiveErrorType.exception,
+    String? streamId,
+    int? durationMs,
+  }) =>
+      IsmLiveDelegate.reportError(
+        source: source,
+        operation: operation,
+        errorType: errorType,
+        streamId: streamId,
+        durationMs: durationMs,
+        exception: error,
+        stackTrace: stackTrace,
+      );
+
   // Connect to the stream
   Future<void> connectStream({
     IsmLiveStreamDataModel? stream,
@@ -195,8 +215,15 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
           unawaited(_controller._mqttController?.subscribeStream(streamId));
         }
       }
-    } catch (e) {
+    } catch (e, st) {
       IsmLiveLog.error('MQTT subscription error: $e');
+      _reportConnectionError(
+        'connect_stream_mqtt_subscribe',
+        e,
+        st,
+        source: IsmLiveErrorSource.mqtt,
+        streamId: streamId,
+      );
       IsmLiveDelegate.trackEvent(
         IsmLiveAnalyticsEvent.connectStreamMqttSubscribeFailure,
         properties: [
@@ -254,6 +281,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
         );
       } catch (e, st) {
         IsmLiveLog.error('Navigation error (deferred connect): $e', st);
+        _reportConnectionError(
+          'deferred_navigation',
+          e,
+          st,
+          source: IsmLiveErrorSource.internal,
+          streamId: streamId,
+          durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        );
         IsmLiveDelegate.trackEvent(
           IsmLiveAnalyticsEvent.connectStreamDeferredNavigationFailure,
           properties: [
@@ -312,7 +347,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
         performNavigation: !joinByScrolling,
         showLoader: true,
       );
-    } catch (e) {
+    } catch (e, st) {
+      _reportConnectionError(
+        'connect_room_and_initialize',
+        e,
+        st,
+        streamId: streamId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      );
       IsmLiveDelegate.trackEvent(
         IsmLiveAnalyticsEvent.connectRoomAndInitializeFailure,
         properties: [
@@ -405,8 +447,9 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
       // Listener is always bound to the previous room; drop it before disconnect.
       try {
         await _controller.listener?.dispose();
-      } catch (e) {
+      } catch (e, st) {
         IsmLiveLog.error('Listener dispose error: $e');
+        _reportConnectionError('listener_dispose', e, st, streamId: streamId);
       }
       _controller.listener = null;
 
@@ -427,8 +470,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
           // host token hits `DisconnectReason.duplicateIdentity` (camera drops
           // ~1s later when the server kicks the duplicate session).
           await previousRoom.disconnect();
-        } catch (e) {
+        } catch (e, st) {
           IsmLiveLog.error('Previous room disconnect error: $e');
+          _reportConnectionError(
+            'previous_room_disconnect',
+            e,
+            st,
+            streamId: streamId,
+          );
         }
         IsmLiveDelegate.trackEvent(
           IsmLiveAnalyticsEvent.previousRoomDisconnectDone,
@@ -502,7 +551,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
         );
         try {
           _controller.listener?.dispose();
-        } catch (_) {}
+        } catch (e, st) {
+          _reportConnectionError(
+            'livekit_room_cleanup',
+            e,
+            st,
+            streamId: streamId,
+          );
+        }
         _controller.listener = null;
         _controller.room = null;
         _controller.isViewerJoiningStream = false;
@@ -539,6 +595,17 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
 
           IsmLiveLog.error(
               'Room connection error(attempt=$connectAttempt): $e', st);
+          IsmLiveDelegate.reportError(
+            source: IsmLiveErrorSource.livekit,
+            operation: 'livekit_room_connect',
+            errorType: isTimeoutError
+                ? IsmLiveErrorType.timeout
+                : IsmLiveErrorType.exception,
+            streamId: streamId,
+            durationMs: sw.elapsedMilliseconds,
+            exception: e,
+            stackTrace: st,
+          );
           _controller.isViewerJoiningStream = false;
 
           IsmLiveDelegate.trackEvent(
@@ -557,7 +624,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
           // Release failed room resources (WebSocket, ICE agents, etc.).
           try {
             await room.disconnect();
-          } catch (_) {}
+          } catch (e, st) {
+            _reportConnectionError(
+              'livekit_room_cleanup',
+              e,
+              st,
+              streamId: streamId,
+            );
+          }
 
           if (!canRetry) {
             if (loaderShown) {
@@ -569,7 +643,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
 
           try {
             await _controller.listener?.dispose();
-          } catch (_) {}
+          } catch (e, st) {
+            _reportConnectionError(
+              'livekit_room_cleanup',
+              e,
+              st,
+              streamId: streamId,
+            );
+          }
           _controller.listener = null;
 
           // Brief cool-off gives backend/client transport state time to settle.
@@ -608,7 +689,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
         );
         try {
           await room.disconnect();
-        } catch (_) {}
+        } catch (e, st) {
+          _reportConnectionError(
+            'livekit_room_cleanup',
+            e,
+            st,
+            streamId: streamId,
+          );
+        }
         _controller.isViewerJoiningStream = false;
         if (loaderShown) {
           IsmLiveUtility.closeLoader();
@@ -686,8 +774,9 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
           room.localParticipant?.setTrackSubscriptionPermissions(
             allParticipantsAllowed: true,
           );
-        } catch (e) {
+        } catch (e, st) {
           IsmLiveLog.error('Track subscription permissions error: $e');
+          _reportConnectionError('track_permissions', e, st, streamId: streamId);
         }
       }
 
@@ -707,8 +796,9 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
               value: isHost || isCopublisher,
             ),
           );
-        } catch (e) {
+        } catch (e, st) {
           IsmLiveLog.error('Video/Audio enable error: $e');
+          _reportConnectionError('media_enable', e, st, streamId: streamId);
         }
       }
 
@@ -735,8 +825,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
                   lk.ConnectionState.connected) {
                 lk.Hardware.instance.setSpeakerphoneOn(true);
               }
-            } catch (e) {
+            } catch (e, st) {
               IsmLiveLog.error('iOS audio session reactivation error: $e');
+              _reportConnectionError(
+                'ios_audio_reactivate',
+                e,
+                st,
+                streamId: streamId,
+              );
             }
           },
         ));
@@ -761,8 +857,15 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
             skip: 0,
           ),
         ]));
-      } catch (e) {
+      } catch (e, st) {
         IsmLiveLog.error('Stream members/viewer fetch error: $e');
+        _reportConnectionError(
+          'stream_members_fetch',
+          e,
+          st,
+          source: IsmLiveErrorSource.internal,
+          streamId: streamId,
+        );
       }
 
       IsmLiveDelegate.trackEvent(
@@ -781,8 +884,15 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
           streamId: streamId,
           isHost: isHost,
         );
-      } catch (e) {
+      } catch (e, st) {
         IsmLiveLog.error('Stream initialization error: $e');
+        _reportConnectionError(
+          'stream_init',
+          e,
+          st,
+          source: IsmLiveErrorSource.internal,
+          streamId: streamId,
+        );
       }
 
       // Initialize timer if not already set (for direct connectStream calls)
@@ -832,8 +942,16 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
               }
             ],
           );
-        } catch (e) {
+        } catch (e, st) {
           IsmLiveLog.error('Navigation error: $e');
+          _reportConnectionError(
+            'go_to_stream_view',
+            e,
+            st,
+            source: IsmLiveErrorSource.internal,
+            streamId: streamId,
+            durationMs: sw.elapsedMilliseconds,
+          );
           IsmLiveDelegate.trackEvent(
             IsmLiveAnalyticsEvent.goToStreamViewFailure,
             properties: [
@@ -854,11 +972,26 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
             streamId,
           ),
         );
-      } catch (unsubError) {
+      } catch (unsubError, unsubSt) {
         IsmLiveLog.error('Unsubscribe error: $unsubError');
+        _reportConnectionError(
+          'mqtt_unsubscribe_stream',
+          unsubError,
+          unsubSt,
+          source: IsmLiveErrorSource.mqtt,
+          streamId: streamId,
+        );
       }
       _controller.userRole = null;
       IsmLiveLog.error('ConnectStream error: $e', st);
+      _reportConnectionError(
+        'connect_flow',
+        e,
+        st,
+        source: IsmLiveErrorSource.internal,
+        streamId: streamId,
+        durationMs: sw.elapsedMilliseconds,
+      );
       IsmLiveDelegate.trackEvent(
         IsmLiveAnalyticsEvent.connectFlowOuterFailure,
         properties: [
@@ -993,8 +1126,14 @@ mixin StreamJoinConnectionMixin on StreamJoinMixin, StreamJoinCameraMixin {
               ],
             );
           }
-        } catch (e) {
+        } catch (e, st) {
           IsmLiveLog.error('Stream timer tick error: $e');
+          _reportConnectionError(
+            'stream_timer_tick',
+            e,
+            st,
+            source: IsmLiveErrorSource.internal,
+          );
           timer.cancel(); // Stops the timer permanently
           return;
         }

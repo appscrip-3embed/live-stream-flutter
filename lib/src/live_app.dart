@@ -752,6 +752,10 @@ class IsmLiveApp extends StatefulWidget {
     AttentionDialogButtonCallback? attentionDialogButtonCallback,
     StreamListingRefreshCallback? streamListingRefreshCallback,
     IsmLiveAnalyticsDelegate? analyticsDelegate,
+
+    /// Called for SDK failures (API, MQTT, LiveKit, internal). Use it to
+    /// forward errors to Sentry or similar. Secrets are already removed.
+    IsmLiveErrorCallback? onError,
     Set<IsmLiveAnalyticsEventType>? enabledAnalyticsEventTypes,
     BorderRadius? bottomSheetBorderRadius,
     IsmLiveCameraPosition? initialCameraPositionStream,
@@ -838,6 +842,7 @@ class IsmLiveApp extends StatefulWidget {
     IsmLiveDelegate.streamListingRefreshCallback = streamListingRefreshCallback;
     IsmLiveDelegate.tokenExpiredCallback = tokenExpiredCallback;
     IsmLiveDelegate.analyticsDelegate = analyticsDelegate;
+    IsmLiveDelegate.onError = onError;
     IsmLiveDelegate.enabledAnalyticsEventTypes = enabledAnalyticsEventTypes;
     IsmLiveDelegate.bottomSheetBorderRadius = bottomSheetBorderRadius;
     // Camera position preference for streams (suffix to avoid other camera screens)

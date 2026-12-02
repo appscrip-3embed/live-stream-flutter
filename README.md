@@ -8,6 +8,7 @@ A comprehensive Flutter SDK for integrating live streaming capabilities into you
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Configuration](#configuration)
+- [Error Reporting](#error-reporting)
 - [Dark Mode Support](#dark-mode-support)
 - [API Reference](#api-reference)
 - [Platform Setup](#platform-setup)
@@ -277,6 +278,49 @@ IsmLiveApp.configureInterface(
   },
 );
 ```
+
+---
+
+## Error Reporting
+
+Pass `onError` to `IsmLiveApp.configureInterface` to receive SDK failures as
+`IsmLiveSdkError` objects. It runs alongside `analyticsDelegate`.
+
+The SDK reports:
+
+| `source`   | When                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `api`      | Non-2xx responses, timeouts, exceptions, no internet, token refresh failure               |
+| `mqtt`     | Broker/network drops, connect errors and auth refusals, subscribe failures, manual reconnect failure |
+| `livekit`  | Room disconnects (any reason except `clientInitiated`), room connect failures             |
+| `internal` | Exceptions caught inside the SDK (view models, connection flow)                            |
+
+`errorType` is one of `timeout`, `no_internet`, `http_4xx`, `http_5xx`,
+`exception`, `disconnect`.
+
+Secrets are already removed: `endpoint` is the path only, `message` is
+sanitized and capped at 160 characters, and tokens (userToken, rtcToken,
+JWTs, MQTT credentials) are never included. If an exception's text contained
+a token, `exception` is an `IsmLiveRedactedException` instead of the original.
+
+```dart
+IsmLiveApp.configureInterface(
+  onError: (error) {
+    Sentry.captureException(
+      error.exception ?? error.message,
+      stackTrace: error.stackTrace,
+      withScope: (scope) {
+        error.toMap().forEach((key, value) {
+          scope.setTag('ism_$key', '$value');
+        });
+      },
+    );
+  },
+);
+```
+
+> While offline, MQTT auto-reconnect can report `mqtt_connect` errors
+> repeatedly. Use Sentry sampling, rate limits or `beforeSend` to throttle them.
 
 ---
 

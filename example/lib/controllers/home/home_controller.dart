@@ -200,6 +200,8 @@ class HomeController extends GetxController {
           ),
       enableFreeGift: false,
       analyticsDelegate: const _ExampleAnalyticsDelegate(),
+      // Forward to Sentry / Crashlytics in a real app.
+      onError: (error) => debugPrint('SDK error: ${error.toMap()}'),
       enabledAnalyticsEventTypes: {
         ...IsmLiveAnalyticsEvent.allTypes,
         IsmLiveAnalyticsEventType.streamInitializeAndJoinSuccess,

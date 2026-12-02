@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:appscrip_live_stream_component/appscrip_live_stream_component.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:http/http.dart'
     show Client, Response, MultipartRequest, MultipartFile;
 
@@ -50,11 +50,27 @@ class IsmLiveApiWrapper {
       final t = token?.trim();
       if (t != null && t.isNotEmpty) {
         IsmLiveUtility.updateUserToken(t);
+      } else {
+        IsmLiveDelegate.reportError(
+          source: IsmLiveErrorSource.api,
+          operation: 'token_refresh',
+          errorType: IsmLiveErrorType.http4xx,
+          statusCode: 401,
+          message: 'tokenExpiredCallback returned no token',
+        );
       }
       completer.complete(t);
       return t;
     } catch (e, st) {
       IsmLiveLog.error('Token refresh callback failed: $e', st);
+      IsmLiveDelegate.reportError(
+        source: IsmLiveErrorSource.api,
+        operation: 'token_refresh',
+        errorType: IsmLiveErrorType.exception,
+        statusCode: 401,
+        exception: e,
+        stackTrace: st,
+      );
       completer.complete(null);
       return null;
     } finally {
@@ -97,39 +113,84 @@ class IsmLiveApiWrapper {
     final uri = Uri.parse(url);
 
     // Logging must never affect the actual API call. Keep this 100% safe.
-    try {
-      // Log-only cURL: must be type-safe because `payload` can be non-String
-      // (e.g. Uint8List for binary flows) in some integrators.
-      final body = type != IsmLiveRequestType.upload
-          ? _stringifyBodyForCurl(
-              payload: payload,
-              shouldEncodePayload: shouldEncodePayload,
-            )
-          : null;
-      final curlCommand = _toCurl(
-        uri: uri,
+    // The cURL contains auth headers, so it is debug-only.
+    if (kDebugMode) {
+      try {
+        // Log-only cURL: must be type-safe because `payload` can be non-String
+        // (e.g. Uint8List for binary flows) in some integrators.
+        final body = type != IsmLiveRequestType.upload
+            ? _stringifyBodyForCurl(
+                payload: payload,
+                shouldEncodePayload: shouldEncodePayload,
+              )
+            : null;
+        final curlCommand = _toCurl(
+          uri: uri,
+          type: type,
+          headers: headers,
+          body: body,
+          multipartField: type == IsmLiveRequestType.upload ? field : null,
+          multipartFilePath:
+              type == IsmLiveRequestType.upload ? filePath : null,
+          multipartFields: type == IsmLiveRequestType.upload &&
+                  payload is Map<String, String>
+              ? payload
+              : null,
+        );
+        IsmLiveLog.info('[cURL] $curlCommand');
+      } catch (e, st) {
+        IsmLiveLog.info(
+            '[Request] - ${type.name.toUpperCase()} - $uri (cURL log failed: ${e.runtimeType})');
+        IsmLiveLog.error(e, st);
+      }
+    }
+
+    final start = DateTime.now();
+    int elapsedMs() => DateTime.now().difference(start).inMilliseconds;
+
+    // Emits the apiResult analytics event + onError for a failed request that
+    // never produced an HTTP response (timeout, exception, no internet).
+    void reportFailure(
+      IsmLiveErrorType errorType, {
+      Object? exception,
+      StackTrace? stackTrace,
+      String? errorMessage,
+    }) {
+      final durationMs = elapsedMs();
+      final errorText = IsmLiveSdkError.sanitize(
+        errorMessage ?? exception?.toString() ?? errorType.value,
+      );
+      _trackApiResult(
+        api: api,
+        baseUrl: baseUrl,
         type: type,
         headers: headers,
-        body: body,
-        multipartField: type == IsmLiveRequestType.upload ? field : null,
-        multipartFilePath: type == IsmLiveRequestType.upload ? filePath : null,
-        multipartFields:
-            type == IsmLiveRequestType.upload && payload is Map<String, String>
-                ? payload
-                : null,
+        payload: payload,
+        field: field,
+        filePath: filePath,
+        statusCode: null,
+        hasError: true,
+        durationMs: durationMs,
+        errorSummary: errorText,
+        errorType: errorType,
       );
-      IsmLiveLog.info('[cURL] $curlCommand');
-    } catch (e, st) {
-      IsmLiveLog.info(
-          '[Request] - ${type.name.toUpperCase()} - $uri (cURL log failed: ${e.runtimeType})');
-      IsmLiveLog.error(e, st);
+      IsmLiveDelegate.reportError(
+        source: IsmLiveErrorSource.api,
+        operation: 'api_request',
+        errorType: errorType,
+        endpoint: api,
+        method: type.name.toUpperCase(),
+        durationMs: durationMs,
+        message: errorMessage,
+        exception: exception,
+        stackTrace: stackTrace,
+      );
     }
 
     if (showLoader) IsmLiveUtility.showLoader(message);
     if (await IsmLiveUtility.isNetworkAvailable) {
       try {
         // Handles API call
-        final start = DateTime.now();
         var response = await _handleRequest(
           uri,
           type: type,
@@ -169,63 +230,44 @@ class IsmLiveApiWrapper {
           startTime: start,
         );
 
-        // API result analytics (no raw response body). Includes full [headers]
-        // and [request_payload] as provided (JSON-safe body; binary → placeholder).
-        // Must never break API flows.
-        try {
-          final durationMs = DateTime.now().difference(start).inMilliseconds;
-          String? errorSummary;
-          if (res.hasError) {
-            try {
-              final decoded = res.decode();
-              errorSummary = _apiErrorSummaryForAnalytics(decoded);
-            } catch (_) {
-              // ignore: best-effort only
-            }
-          }
-
-          Map<String, dynamic>? userInfo;
+        // API result analytics (no raw response body). Must never break
+        // API flows.
+        final durationMs = elapsedMs();
+        String? errorSummary;
+        if (res.hasError) {
           try {
-            if (IsmLiveUtility.hasValidUserToken) {
-              final uc = IsmLiveUtility.config.userConfig;
-              userInfo = {
-                'user_id': uc.userId,
-                'first_name': uc.firstName,
-                'last_name': uc.lastName,
-                'user_email': uc.userEmail,
-                'user_profile': uc.userProfile,
-              };
-            }
+            errorSummary = _apiErrorSummaryForAnalytics(res.decode());
           } catch (_) {
-            // SDK may not be initialized yet; safe to skip.
+            // ignore: best-effort only
           }
-
-          final requestPayload = _requestPayloadForAnalytics(
-            type: type,
-            payload: payload,
-            field: field,
-            filePath: filePath,
+        }
+        _trackApiResult(
+          api: api,
+          baseUrl: baseUrl,
+          type: type,
+          headers: headers,
+          payload: payload,
+          field: field,
+          filePath: filePath,
+          statusCode: res.statusCode,
+          hasError: res.hasError,
+          durationMs: durationMs,
+          errorSummary: errorSummary,
+          errorType: res.hasError
+              ? IsmLiveErrorType.fromStatusCode(res.statusCode)
+              : null,
+        );
+        if (res.hasError) {
+          IsmLiveDelegate.reportError(
+            source: IsmLiveErrorSource.api,
+            operation: 'api_request',
+            errorType: IsmLiveErrorType.fromStatusCode(res.statusCode),
+            endpoint: api,
+            method: type.name.toUpperCase(),
+            statusCode: res.statusCode,
+            durationMs: durationMs,
+            message: errorSummary ?? 'HTTP ${res.statusCode}',
           );
-
-          IsmLiveDelegate.trackEvent(
-            IsmLiveAnalyticsEvent.apiResult,
-            properties: [
-              {
-                'path': api,
-                'base_url': baseUrl ?? IsmLiveApis.baseUrl,
-                'method': type.name.toUpperCase(),
-                'headers': Map<String, String>.from(headers),
-                'status_code': res.statusCode,
-                'has_error': res.hasError,
-                'duration_ms': durationMs,
-                if (errorSummary != null) 'error': errorSummary,
-                if (userInfo != null) 'user': userInfo,
-                if (requestPayload != null) 'request_payload': requestPayload,
-              }
-            ],
-          );
-        } catch (_) {
-          // ignore: analytics must never impact API calls
         }
 
         if (showLoader) {
@@ -234,6 +276,11 @@ class IsmLiveApiWrapper {
         return res;
       } on TimeoutException catch (e, st) {
         IsmLiveLog.error('TimeOutException - $e', st);
+        reportFailure(
+          IsmLiveErrorType.timeout,
+          exception: e,
+          stackTrace: st,
+        );
         if (showLoader) {
           IsmLiveUtility.closeLoader();
         }
@@ -260,6 +307,11 @@ class IsmLiveApiWrapper {
         return res;
       } on ArgumentError catch (e, st) {
         IsmLiveLog.error(e, st);
+        reportFailure(
+          IsmLiveErrorType.exception,
+          exception: e,
+          stackTrace: st,
+        );
         if (showLoader) {
           IsmLiveUtility.closeLoader();
         }
@@ -277,6 +329,11 @@ class IsmLiveApiWrapper {
       } catch (e, st) {
         IsmLiveLog.info(e.runtimeType);
         IsmLiveLog.error(e, st);
+        reportFailure(
+          IsmLiveErrorType.exception,
+          exception: e,
+          stackTrace: st,
+        );
         if (showLoader) {
           IsmLiveUtility.closeLoader();
         }
@@ -291,6 +348,10 @@ class IsmLiveApiWrapper {
       }
     } else {
       IsmLiveLog.error('No Internet Connection', StackTrace.current);
+      reportFailure(
+        IsmLiveErrorType.noInternet,
+        errorMessage: 'No internet connection',
+      );
       if (showLoader) {
         IsmLiveUtility.closeLoader();
       }
@@ -518,6 +579,89 @@ class IsmLiveApiWrapper {
           hasError: true,
           statusCode: response.statusCode,
         );
+    }
+  }
+
+  /// Header keys never sent to analytics / error reporting (lower-cased).
+  static const Set<String> _secretHeaderKeys = <String>{
+    'usertoken',
+    'licensekey',
+    'appsecret',
+    'usersecret',
+    'authorization',
+    'rtctoken',
+  };
+
+  /// Copy of [headers] without secret keys (case-insensitive).
+  @visibleForTesting
+  static Map<String, String> headersForAnalytics(Map<String, String> headers) {
+    final out = <String, String>{};
+    for (final e in headers.entries) {
+      if (_secretHeaderKeys.contains(e.key.toLowerCase())) continue;
+      out[e.key] = e.value;
+    }
+    return out;
+  }
+
+  /// Emits [IsmLiveAnalyticsEvent.apiResult]. Never throws.
+  static void _trackApiResult({
+    required String api,
+    required String? baseUrl,
+    required IsmLiveRequestType type,
+    required Map<String, String> headers,
+    required dynamic payload,
+    required String field,
+    required String filePath,
+    required int? statusCode,
+    required bool hasError,
+    required int durationMs,
+    String? errorSummary,
+    IsmLiveErrorType? errorType,
+  }) {
+    try {
+      Map<String, dynamic>? userInfo;
+      try {
+        if (IsmLiveUtility.hasValidUserToken) {
+          final uc = IsmLiveUtility.config.userConfig;
+          userInfo = {
+            'user_id': uc.userId,
+            'first_name': uc.firstName,
+            'last_name': uc.lastName,
+            'user_email': uc.userEmail,
+            'user_profile': uc.userProfile,
+          };
+        }
+      } catch (_) {
+        // SDK may not be initialized yet; safe to skip.
+      }
+
+      final requestPayload = _requestPayloadForAnalytics(
+        type: type,
+        payload: payload,
+        field: field,
+        filePath: filePath,
+      );
+
+      IsmLiveDelegate.trackEvent(
+        IsmLiveAnalyticsEvent.apiResult,
+        properties: [
+          {
+            'path': api,
+            'base_url': baseUrl ?? IsmLiveApis.baseUrl,
+            'method': type.name.toUpperCase(),
+            'headers': headersForAnalytics(headers),
+            'status_code': statusCode,
+            'has_error': hasError,
+            'duration_ms': durationMs,
+            if (errorType != null) 'error_type': errorType.value,
+            if (errorSummary != null) 'error': errorSummary,
+            if (userInfo != null) 'user': userInfo,
+            if (requestPayload != null) 'request_payload': requestPayload,
+          }
+        ],
+      );
+    } catch (_) {
+      // ignore: analytics must never impact API calls
     }
   }
 

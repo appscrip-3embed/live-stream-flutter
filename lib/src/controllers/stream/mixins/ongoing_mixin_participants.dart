@@ -102,6 +102,19 @@ mixin StreamOngoingParticipantsMixin
           IsmLiveLog.info('RoomDisconnectedEvent: $event');
           if (!Get.isRegistered<IsmLiveStreamController>()) return;
 
+          if (event.reason != lk.DisconnectReason.clientInitiated) {
+            IsmLiveDelegate.reportError(
+              source: IsmLiveErrorSource.livekit,
+              operation: 'livekit_room',
+              errorType: IsmLiveErrorType.disconnect,
+              disconnectReason: event.reason?.name ?? 'unknown',
+              streamId: _controller.streamId,
+              message: 'LiveKit room disconnected '
+                  '(${event.reason?.name ?? 'unknown'}, '
+                  'background: ${_controller.isInBackground})',
+            );
+          }
+
           // Check if this is a background disconnection
           if (_controller.isInBackground) {
             IsmLiveLog.info(

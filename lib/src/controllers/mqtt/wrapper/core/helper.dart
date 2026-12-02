@@ -358,6 +358,7 @@ class MqttHelper {
   ///
   /// This method attempts to connect the underlying MQTT client to the MQTT broker using the provided configuration.
   Future<void> _connectClient() async {
+    String? returnCode;
     try {
       if (_client?.connectionStatus?.state == MqttConnectionState.connected) {
         _client?.disconnect();
@@ -388,14 +389,39 @@ class MqttHelper {
           subscribeTopics(_topics);
         }
       } else {
-        throw Exception('Failed MQTT connect: ${res?.state}');
+        returnCode = res?.returnCode?.name;
+        throw Exception(
+          'Failed MQTT connect: ${res?.state} (returnCode: $returnCode)',
+        );
       }
     } on NoConnectionException catch (e, st) {
       disconnect();
       log('[MQTTHelper] - $e', stackTrace: st);
+      _notifyConnectError(e, st, returnCode ?? _lastReturnCode());
     } catch (e, st) {
       disconnect();
       log('[MQTTHelper] - $e', stackTrace: st);
+      _notifyConnectError(e, st, returnCode ?? _lastReturnCode());
+    }
+  }
+
+  String? _lastReturnCode() {
+    try {
+      final code = _client?.connectionStatus?.returnCode;
+      if (code == null || code == MqttConnectReturnCode.noneSpecified) {
+        return null;
+      }
+      return code.name;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _notifyConnectError(Object e, StackTrace st, String? returnCode) {
+    try {
+      _callbacks?.onConnectError?.call(e, st, returnCode);
+    } catch (_) {
+      // Callback must never break the connect flow.
     }
   }
 

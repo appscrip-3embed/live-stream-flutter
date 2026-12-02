@@ -30,6 +30,13 @@ class MqttCallbacks {
   /// successfully re-created.
   final void Function({required bool updatesReattached})? onAutoReconnected;
 
+  /// Called when a connect attempt fails (network error or broker refusal).
+  /// `returnCode` is the broker's `MqttConnectReturnCode` name when known,
+  /// e.g. `notAuthorized` / `badUsernameOrPassword`. Never contains
+  /// credentials.
+  final void Function(Object error, StackTrace stackTrace, String? returnCode)?
+      onConnectError;
+
   /// Creates a new instance of `MqttCallbacks` with the provided callback functions.
   MqttCallbacks({
     this.onDisconnected,
@@ -40,5 +47,6 @@ class MqttCallbacks {
     this.pongCallback,
     this.onAutoReconnect,
     this.onAutoReconnected,
+    this.onConnectError,
   });
 }
