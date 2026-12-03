@@ -14,6 +14,22 @@ class IsmLiveStreamViewModel {
 
   IsmLiveDBWrapper get _dbWrapper => Get.find<IsmLiveDBWrapper>();
 
+  /// Forwards a swallowed error to [IsmLiveDelegate.onError].
+  void _reportError(
+    String method,
+    Object error,
+    StackTrace stackTrace, {
+    String? streamId,
+  }) =>
+      IsmLiveDelegate.reportError(
+        source: IsmLiveErrorSource.internal,
+        operation: 'StreamViewModel.$method',
+        errorType: IsmLiveErrorType.exception,
+        streamId: streamId,
+        exception: error,
+        stackTrace: stackTrace,
+      );
+
   Future<void> getUserDetails() async {
     var res = await _repository.getUserDetails();
 
@@ -29,7 +45,8 @@ class IsmLiveStreamViewModel {
       var user = UserDetails.fromJson(res.data);
 
       return user;
-    } catch (e) {
+    } catch (e, st) {
+      _reportError('userDetails', e, st);
       IsmLiveLog.error(e);
     }
     return null;
@@ -44,6 +61,7 @@ class IsmLiveStreamViewModel {
       );
       return !res.hasError;
     } catch (e, st) {
+      _reportError('subscribeUser', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -65,6 +83,7 @@ class IsmLiveStreamViewModel {
           .map((e) => IsmLiveStreamDataModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getStreams', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -84,6 +103,7 @@ class IsmLiveStreamViewModel {
 
       return IsmLiveHomeStreamsModel.fromMap(decoded);
     } catch (e, st) {
+      _reportError('getHomeStreams', e, st);
       IsmLiveLog.error(e, st);
       return const IsmLiveHomeStreamsModel();
     }
@@ -101,6 +121,7 @@ class IsmLiveStreamViewModel {
               e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getRecordings', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -125,6 +146,7 @@ class IsmLiveStreamViewModel {
       final isLive = (decoded['isLive'] as bool?) ?? false;
       return (success: success, isLive: isLive);
     } catch (e, st) {
+      _reportError('getRecordings', e, st);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -139,6 +161,7 @@ class IsmLiveStreamViewModel {
 
       return IsmLiveRTCModel.fromJson(res.data);
     } catch (e, st) {
+      _reportError('getRTCToken', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -151,6 +174,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('leaveStream', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -174,6 +198,7 @@ class IsmLiveStreamViewModel {
 
       return model;
     } catch (e, st) {
+      _reportError('createStream', e, st);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -190,6 +215,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('stopStream', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -204,6 +230,7 @@ class IsmLiveStreamViewModel {
       }
       return IsmLiveScheduleRTCModule.fromJson(res.data);
     } catch (e, st) {
+      _reportError('goliveScheduleStream', e, st);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -225,7 +252,8 @@ class IsmLiveStreamViewModel {
       }
       var data = res.decode();
       return IsmLivePresignedUrl.fromMap(data);
-    } catch (e) {
+    } catch (e, st) {
+      _reportError('getPresignedUrl', e, st);
       return null;
     }
   }
@@ -254,16 +282,27 @@ class IsmLiveStreamViewModel {
               IsmLiveMemberDetailsModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getStreamMembers', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return [];
     }
   }
 
+  int? _toInt(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  /// Fetches a page of viewers.
+  ///
+  /// [onViewersCount] receives the response's `viewersCount`, if it has one.
   Future<List<IsmLiveViewerModel>> getStreamViewer({
     required String streamId,
     required int limit,
     required int skip,
     String? searchTag,
+    void Function(int count)? onViewersCount,
   }) async {
     try {
       var res = await _repository.getStreamViewer(
@@ -276,12 +315,19 @@ class IsmLiveStreamViewModel {
         return [];
       }
 
-      var list = jsonDecode(res.data)['viewers'] as List? ?? [];
+      final decoded = jsonDecode(res.data);
+      final count = _toInt(decoded['viewersCount']);
+      if (count != null) {
+        onViewersCount?.call(count);
+      }
+
+      var list = decoded['viewers'] as List? ?? [];
 
       return list
           .map((e) => IsmLiveViewerModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getStreamViewer', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -290,7 +336,8 @@ class IsmLiveStreamViewModel {
   /// Fetches the latest aggregate viewer count for a stream.
   ///
   /// Uses the viewer listing endpoint with minimal payload and supports
-  /// multiple backend key variants to stay backward compatible.
+  /// multiple backend key variants to stay backward compatible. Returns `null`
+  /// if there is no count; the list length is only the size of one page.
   Future<int?> getStreamViewerCount({
     required String streamId,
   }) async {
@@ -309,30 +356,13 @@ class IsmLiveStreamViewModel {
         return null;
       }
 
-      int? toInt(dynamic value) {
-        if (value == null) return null;
-        if (value is int) return value;
-        if (value is num) return value.toInt();
-        if (value is String) return int.tryParse(value);
-        return null;
-      }
-
-      final count = toInt(decoded['viewersCount']) ??
-          toInt(decoded['viewerCount']) ??
-          toInt(decoded['count']) ??
-          toInt(decoded['totalCount']) ??
-          toInt(decoded['totalViewers']);
-
-      if (count != null) {
-        return count;
-      }
-
-      final viewers = decoded['viewers'];
-      if (viewers is List) {
-        return viewers.length;
-      }
-      return null;
+      return _toInt(decoded['viewersCount']) ??
+          _toInt(decoded['viewerCount']) ??
+          _toInt(decoded['count']) ??
+          _toInt(decoded['totalCount']) ??
+          _toInt(decoded['totalViewers']);
     } catch (e, st) {
+      _reportError('getStreamViewerCount', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -351,6 +381,7 @@ class IsmLiveStreamViewModel {
         file: file,
       );
     } catch (e, st) {
+      _reportError('updatePresignedUrl', e, st);
       IsmLiveLog.error(e, st);
       return IsmLiveResponseModel.error();
     }
@@ -395,6 +426,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('sendMessage', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -422,6 +454,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('replyMessage', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -451,6 +484,7 @@ class IsmLiveStreamViewModel {
           .where((e) => e.messageType == IsmLiveMessageType.normal)
           .toList();
     } catch (e, st) {
+      _reportError('fetchMessages', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -476,6 +510,7 @@ class IsmLiveStreamViewModel {
 
       return count;
     } catch (e, st) {
+      _reportError('fetchMessagesCount', e, st);
       IsmLiveLog.error(e, st);
       return 0;
     }
@@ -493,6 +528,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('kickoutViewer', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -514,6 +550,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('deleteMessage', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -545,6 +582,7 @@ class IsmLiveStreamViewModel {
       }
       return userDetailsList;
     } catch (e, st) {
+      _reportError('fetchUsers', e, st);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -575,6 +613,7 @@ class IsmLiveStreamViewModel {
           .map((e) => UserDetails.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('fetchModerators', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -592,6 +631,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('makeModerator', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -609,6 +649,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('removeModerator', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -619,6 +660,7 @@ class IsmLiveStreamViewModel {
       var res = await _repository.leaveModerator(streamId);
       return !res.hasError;
     } catch (e, st) {
+      _reportError('leaveModerator', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -630,6 +672,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('requestCopublisher', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -659,6 +702,7 @@ class IsmLiveStreamViewModel {
           .map((e) => UserDetails.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('fetchCopublisherRequests', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -689,6 +733,7 @@ class IsmLiveStreamViewModel {
           .map((e) => UserDetails.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('fetchEligibleMembers', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -706,6 +751,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('acceptCopublisherRequest', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -723,6 +769,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('denyCopublisherRequest', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -740,6 +787,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('addMember', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -757,6 +805,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('removeMember', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -772,6 +821,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('leaveMember', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -792,6 +842,7 @@ class IsmLiveStreamViewModel {
         accepted: data['accepted'] as bool? ?? false
       );
     } catch (e, st) {
+      _reportError('leaveMember', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -811,6 +862,7 @@ class IsmLiveStreamViewModel {
 
       return rtcToken;
     } catch (e, st) {
+      _reportError('switchViewer', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -828,6 +880,7 @@ class IsmLiveStreamViewModel {
           .map((e) => IsmLiveReStreamModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getRestreamChannels', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -849,6 +902,7 @@ class IsmLiveStreamViewModel {
 
       return res.data;
     } catch (e, st) {
+      _reportError('addRestreamChannel', e, st);
       IsmLiveLog.error(e, st);
       return '';
     }
@@ -872,6 +926,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('editRestreamChannel', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -893,6 +948,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('sendHearts', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -906,6 +962,7 @@ class IsmLiveStreamViewModel {
       }
       return IsmLiveProductDetailModel.fromJson(res.data);
     } catch (e, st) {
+      _reportError('fetchProductDetails', e, st);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -932,6 +989,7 @@ class IsmLiveStreamViewModel {
           .map((e) => IsmLiveProductModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('fetchProducts', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -954,7 +1012,8 @@ class IsmLiveStreamViewModel {
         if (analyticsData != null) {
           return analyticsData;
         }
-      } catch (e) {
+      } catch (e, st) {
+        _reportError('streamAnalytics', e, st, streamId: streamId);
         IsmLiveLog.error('Error in host stream analytics API handler: $e');
         // Continue with default implementation if host handler fails
       }
@@ -970,6 +1029,7 @@ class IsmLiveStreamViewModel {
         return IsmLiveStreamAnalyticsModel.fromJson(res.data);
       }
     } catch (e, st) {
+      _reportError('streamAnalytics', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
     }
     return null;
@@ -985,6 +1045,7 @@ class IsmLiveStreamViewModel {
 
       return !res.hasError;
     } catch (e, st) {
+      _reportError('buyStream', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
     }
     return false;
@@ -1009,7 +1070,8 @@ class IsmLiveStreamViewModel {
         if (viewersData != null) {
           return viewersData;
         }
-      } catch (e) {
+      } catch (e, st) {
+        _reportError('streamAnalyticsViewers', e, st, streamId: streamId);
         IsmLiveLog.error(
             'Error in host stream analytics viewers API handler: $e');
         // Continue with default implementation if host handler fails
@@ -1033,6 +1095,7 @@ class IsmLiveStreamViewModel {
             .toList();
       }
     } catch (e, st) {
+      _reportError('streamAnalyticsViewers', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
     }
     return [];
@@ -1057,6 +1120,7 @@ class IsmLiveStreamViewModel {
           .map((e) => IsmLiveStreamDataModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('fetchScheduledStream', e, st);
       IsmLiveLog.error(e, st);
     }
     return [];
@@ -1071,7 +1135,8 @@ class IsmLiveStreamViewModel {
       );
 
       return !res.hasError;
-    } catch (e) {
+    } catch (e, st) {
+      _reportError('deleteScheduledStream', e, st);
       IsmLiveLog.error(e);
     }
     return false;
@@ -1090,7 +1155,8 @@ class IsmLiveStreamViewModel {
       );
 
       return !res.hasError;
-    } catch (e) {
+    } catch (e, st) {
+      _reportError('editScheduledStream', e, st);
       IsmLiveLog.error(e);
     }
     return false;
@@ -1106,6 +1172,7 @@ class IsmLiveStreamViewModel {
         return IsmLiveCoinBalanceModel.fromMap(data);
       }
     } catch (e, st) {
+      _reportError('totalWalletCoins', e, st);
       IsmLiveLog.error(e, st);
     }
     return null;

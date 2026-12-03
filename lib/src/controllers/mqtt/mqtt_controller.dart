@@ -4,6 +4,7 @@ import 'package:appscrip_live_stream_component/appscrip_live_stream_component.da
 import 'package:appscrip_live_stream_component/src/controllers/mqtt/mqtt_helper.dart';
 import 'package:appscrip_live_stream_component/src/live_handler.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart';
 
 class IsmLiveMqttController extends GetxController {
@@ -225,6 +226,9 @@ class IsmLiveMqttController extends GetxController {
     if (v is num) {
       return v.toInt();
     }
+    if (v is String) {
+      return int.tryParse(v);
+    }
     return null;
   }
 
@@ -281,6 +285,7 @@ class IsmLiveMqttController extends GetxController {
         pongCallback: _pong,
         onAutoReconnect: _onAutoReconnectStarted,
         onAutoReconnected: _onAutoReconnectCompleted,
+        onConnectError: _onConnectError,
       ),
       autoSubscribe: true,
       topics: List<String>.from(_topics),
@@ -342,12 +347,13 @@ class IsmLiveMqttController extends GetxController {
     }
 
     try {
-      debugPrint(
-        'IsmLiveApp: ServerConfig: ${ServerConfig.fromMap(_config!.mqttConfig.toMap())}',
-      );
-      debugPrint(
-        'IsmLiveApp: userId: $userId username: ${_config?.username} password: ${_config?.password} deviceId: $deviceId',
-      );
+      // Never log MQTT credentials; debugPrint also prints in release builds.
+      if (kDebugMode) {
+        debugPrint(
+          'IsmLiveApp: ServerConfig: ${ServerConfig.fromMap(_config!.mqttConfig.toMap())}',
+        );
+        debugPrint('IsmLiveApp: userId: $userId deviceId: $deviceId');
+      }
       await _runMqttInitialize();
     } catch (e, st) {
       IsmLiveLog.error('MQTT initialize failed: $e', st);
@@ -502,7 +508,34 @@ class IsmLiveMqttController extends GetxController {
       _trackMqttDisconnected('sdk_disconnect');
     } else {
       _trackMqttDisconnected('broker_or_network');
+      IsmLiveDelegate.reportError(
+        source: IsmLiveErrorSource.mqtt,
+        operation: 'mqtt_session',
+        errorType: IsmLiveErrorType.disconnect,
+        disconnectReason: 'broker_or_network',
+        message: 'MQTT disconnected by broker or network',
+      );
     }
+  }
+
+  static const Set<String> _mqttAuthRefusalCodes = <String>{
+    'notAuthorized',
+    'badUsernameOrPassword',
+    'identifierRejected',
+  };
+
+  void _onConnectError(Object error, StackTrace st, String? returnCode) {
+    final isAuthRefusal =
+        returnCode != null && _mqttAuthRefusalCodes.contains(returnCode);
+    IsmLiveDelegate.reportError(
+      source: IsmLiveErrorSource.mqtt,
+      operation: 'mqtt_connect',
+      errorType: IsmLiveErrorType.exception,
+      disconnectReason: returnCode,
+      message: isAuthRefusal ? 'auth_refused: $returnCode' : null,
+      exception: error,
+      stackTrace: st,
+    );
   }
 
   void _onSubscribed(String topic) {
@@ -524,6 +557,12 @@ class IsmLiveMqttController extends GetxController {
           'helper_connected': _mqttHelper.isConnected,
         }
       ],
+    );
+    IsmLiveDelegate.reportError(
+      source: IsmLiveErrorSource.mqtt,
+      operation: 'mqtt_subscribe',
+      errorType: IsmLiveErrorType.exception,
+      message: 'subscribe failed: $topic',
     );
   }
 
@@ -686,6 +725,13 @@ class IsmLiveMqttController extends GetxController {
       return connected;
     } catch (e, st) {
       IsmLiveLog.error('MQTT re-init failed: $e', st);
+      IsmLiveDelegate.reportError(
+        source: IsmLiveErrorSource.mqtt,
+        operation: 'mqtt_manual_reconnect',
+        errorType: IsmLiveErrorType.exception,
+        exception: e,
+        stackTrace: st,
+      );
       IsmLiveDelegate.trackEvent(
         IsmLiveAnalyticsEvent.mqttManualReconnectFailure,
         properties: [

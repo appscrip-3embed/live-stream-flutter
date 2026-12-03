@@ -1,5 +1,6 @@
-# Uncomment this line to define a global platform for your project
-platform :ios, '13.0'
+# Xcode 27 only accepts iOS deployment targets from 15.0 through 27.2.
+# Keep this in sync with IPHONEOS_DEPLOYMENT_TARGET in Runner.xcodeproj.
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -40,5 +41,14 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # Flutter's podhelper keeps 13.0 (and some pods still declare 9.0).
+    # Xcode 27 rejects anything below 15.0, so force the supported minimum
+    # after the Flutter helper runs.
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
+  end
+  installer.pods_project.build_configurations.each do |config|
+    config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
   end
 end

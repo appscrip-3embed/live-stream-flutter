@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 // For e-commerce related delegates, see IsmLiveECommerceDelegate.
 
 export 'analytics/live_analytics.dart';
+export 'analytics/live_sdk_error.dart';
 
 part 'delegate/live_delegate_golive_types.dart';
 part 'delegate/live_delegate_control_types.dart';

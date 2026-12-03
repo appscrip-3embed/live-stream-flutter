@@ -9,6 +9,22 @@ class IsmLivePkViewModel {
 
   IsmLiveDBWrapper get dbWrapper => Get.find<IsmLiveDBWrapper>();
 
+  /// Forwards a swallowed error to [IsmLiveDelegate.onError].
+  void _reportError(
+    String method,
+    Object error,
+    StackTrace stackTrace, {
+    String? streamId,
+  }) =>
+      IsmLiveDelegate.reportError(
+        source: IsmLiveErrorSource.internal,
+        operation: 'PkViewModel.$method',
+        errorType: IsmLiveErrorType.exception,
+        streamId: streamId,
+        exception: error,
+        stackTrace: stackTrace,
+      );
+
   Future<List<IsmLivePkInviteModel>> getUsersToInviteForPK({
     required int skip,
     required int limit,
@@ -29,6 +45,7 @@ class IsmLivePkViewModel {
           .map((e) => IsmLivePkInviteModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getUsersToInviteForPK', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -54,6 +71,7 @@ class IsmLivePkViewModel {
           .map((e) => IsmLivePkInviteModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getPkInvites', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -72,6 +90,7 @@ class IsmLivePkViewModel {
       );
       return !res.hasError;
     } catch (e, st) {
+      _reportError('sendInvitationToUserForPK', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -93,6 +112,7 @@ class IsmLivePkViewModel {
         return IsmLivePkInviteResponceModel.fromJson(res.data);
       }
     } catch (e, st) {
+      _reportError('invitationPk', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
     }
     return null;
@@ -115,6 +135,7 @@ class IsmLivePkViewModel {
 
       return rtcToken;
     } catch (e, st) {
+      _reportError('publishPk', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
     }
     return null;
@@ -136,6 +157,7 @@ class IsmLivePkViewModel {
 
       return IsmLivePkStatusModel.fromMap(data);
     } catch (e, st) {
+      _reportError('pkStatus', e, st, streamId: streamId);
       IsmLiveLog.error(e, st);
     }
     return null;
@@ -155,6 +177,7 @@ class IsmLivePkViewModel {
         return;
       }
     } catch (e, st) {
+      _reportError('startPkBattle', e, st);
       IsmLiveLog.error(e, st);
     }
     return;
@@ -175,6 +198,7 @@ class IsmLivePkViewModel {
       }
       return true;
     } catch (e, st) {
+      _reportError('stopPkBattle', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
@@ -193,6 +217,7 @@ class IsmLivePkViewModel {
         return IsmLivePkWinnerModel.fromMap(data);
       }
     } catch (e, st) {
+      _reportError('pkWinner', e, st);
       IsmLiveLog.error(e, st);
       return null;
     }
@@ -222,6 +247,7 @@ class IsmLivePkViewModel {
           .map((e) => IsmLiveGiftGroupModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getGiftCategories', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -250,6 +276,7 @@ class IsmLivePkViewModel {
               IsmLiveGiftsCategoryModel.fromMap(e as Map<String, dynamic>))
           .toList();
     } catch (e, st) {
+      _reportError('getGiftsForACategory', e, st);
       IsmLiveLog.error(e, st);
       return [];
     }
@@ -260,6 +287,7 @@ class IsmLivePkViewModel {
       var res = await _repository.sendGiftToStreamer(payload);
       if (res.hasError) {}
     } catch (e, st) {
+      _reportError('sendGiftToStreamer', e, st);
       IsmLiveLog.error(e, st);
     }
   }
@@ -275,6 +303,7 @@ class IsmLivePkViewModel {
       );
       return !res.hasError;
     } catch (e, st) {
+      _reportError('pkEnd', e, st);
       IsmLiveLog.error(e, st);
       return false;
     }
