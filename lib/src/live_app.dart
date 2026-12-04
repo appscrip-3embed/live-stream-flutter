@@ -1123,6 +1123,10 @@ class IsmLiveApp extends StatefulWidget {
   static bool get showParticipantFullNamesInPublisherGrid => IsmLiveDelegate
       .streamScreenConfigure.resolvedShowParticipantFullNamesInPublisherGrid;
 
+  /// See [IsmLiveStreamScreenConfigure.publisherGridConfig].
+  static IsmLivePublisherGridConfig? get publisherGridConfig =>
+      IsmLiveDelegate.streamScreenConfigure.publisherGridConfig;
+
   static Alignment get streamHeaderPosition =>
       IsmLiveDelegate.streamScreenConfigure.resolvedStreamHeaderPosition;
 

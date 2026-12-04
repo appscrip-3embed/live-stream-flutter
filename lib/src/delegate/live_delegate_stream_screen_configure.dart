@@ -118,6 +118,7 @@ class IsmLiveStreamScreenConfigure {
     this.heartBatchFlushCallback,
     this.useGridLayoutForMultipleParticipants,
     this.showParticipantFullNamesInPublisherGrid,
+    this.publisherGridConfig,
     this.streamBottomWidgetBuilder,
     this.streamHeaderTimerTrailingWidgetBuilder,
     this.streamHeaderInfoSectionBuilder,
@@ -189,6 +190,14 @@ class IsmLiveStreamScreenConfigure {
 
   /// When `true`, publisher tiles show participant full names.
   final bool? showParticipantFullNamesInPublisherGrid;
+
+  /// Adaptive (WhatsApp-call style) grid configuration: tile spacing, rounded
+  /// corners, host focus / highlight, row distribution and tile overlays.
+  ///
+  /// Only applied when [useGridLayoutForMultipleParticipants] is `true`.
+  /// When `null`, the legacy fixed-column grid is used. PK battles and RTMP
+  /// streams always keep their dedicated layouts.
+  final IsmLivePublisherGridConfig? publisherGridConfig;
 
   Alignment get resolvedStreamHeaderPosition =>
       streamHeaderPosition ?? Alignment.topLeft;
@@ -308,6 +317,7 @@ class IsmLiveStreamScreenConfigure {
     HeartBatchFlushCallback? heartBatchFlushCallback,
     bool? useGridLayoutForMultipleParticipants,
     bool? showParticipantFullNamesInPublisherGrid,
+    IsmLivePublisherGridConfig? publisherGridConfig,
     StreamBottomWidgetBuilder? streamBottomWidgetBuilder,
     StreamHeaderTimerTrailingWidgetBuilder?
         streamHeaderTimerTrailingWidgetBuilder,
@@ -368,6 +378,7 @@ class IsmLiveStreamScreenConfigure {
         showParticipantFullNamesInPublisherGrid:
             showParticipantFullNamesInPublisherGrid ??
                 this.showParticipantFullNamesInPublisherGrid,
+        publisherGridConfig: publisherGridConfig ?? this.publisherGridConfig,
         streamBottomWidgetBuilder:
             streamBottomWidgetBuilder ?? this.streamBottomWidgetBuilder,
         streamHeaderTimerTrailingWidgetBuilder:

@@ -80,6 +80,24 @@ class HomeController extends GetxController {
         showStreamMemberCount: true,
         useGridLayoutForMultipleParticipants: true,
         showParticipantFullNamesInPublisherGrid: true,
+        // WhatsApp-call style grid: 2 → stacked, 3 → host on top + 2 below.
+        publisherGridConfig: const IsmLivePublisherGridConfig(
+          tileSpacing: 6,
+          tileBorderRadius: 14,
+          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          hostRowFlex: 1.5,
+          // twoParticipantAxis: Axis.horizontal, // side-by-side for 2
+          // rowDistribution: (count) => count == 4 ? [1, 3] : null,
+          // tileOverlayBuilder: (context, info) => info.isHost
+          //     ? const Align(
+          //         alignment: Alignment.topRight,
+          //         child: Padding(
+          //           padding: EdgeInsets.all(8),
+          //           child: Icon(Icons.star, color: Colors.amber),
+          //         ),
+          //       )
+          //     : null,
+        ),
         scheduleStreamCenterOverlayBuilder: _buildScheduleCenterOverlay,
         hostTopProfileClickCallback: (context, isHost, userIdentifier, name,
                 imageUrl, description) async =>

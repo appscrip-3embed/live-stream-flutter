@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:appscrip_live_stream_component/appscrip_live_stream_component.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:livekit_client/livekit_client.dart' show LocalParticipant;
 
 String _participantProfileImageUrl(
     IsmLiveStreamController controller, int index) {
@@ -112,7 +113,8 @@ Widget _multiParticipantTile(
         controller.pkWinnerId != null,
   );
 
-  final showName = IsmLiveDelegate.streamScreenConfigure.resolvedShowParticipantFullNamesInPublisherGrid &&
+  final showName = IsmLiveDelegate.streamScreenConfigure
+          .resolvedShowParticipantFullNamesInPublisherGrid &&
       participantCount > 1 &&
       !controller.isPk;
   if (!showName) {
@@ -165,8 +167,7 @@ Widget _multiParticipantTile(
 }
 
 Color _multiParticipantGridLineColor(BuildContext context) {
-  final themeColor =
-      context.liveTheme?.primaryColor ?? IsmLiveColors.primary;
+  final themeColor = context.liveTheme?.primaryColor ?? IsmLiveColors.primary;
   return themeColor.withValues(alpha: 0.35);
 }
 
@@ -348,7 +349,8 @@ class IsmLivePublisherGrid extends StatelessWidget {
                 builder: (context, constraints) {
                   final participantCount = controller.participantTracks.length;
 
-                  if (!IsmLiveDelegate.streamScreenConfigure.resolvedUseGridLayoutForMultipleParticipants) {
+                  if (!IsmLiveDelegate.streamScreenConfigure
+                      .resolvedUseGridLayoutForMultipleParticipants) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: List<Widget>.generate(
@@ -364,27 +366,23 @@ class IsmLivePublisherGrid extends StatelessWidget {
                     );
                   }
 
-                  final descriptionExtraTopPad = IsmLiveApp.showStreamHeader
-                      ? extraTopPaddingForStreamDescription(
-                          context,
-                          controller.descriptionController.text,
-                          constraints.maxWidth,
-                        )
-                      : 0.0;
-                  final topPad =
-                      IsmLiveDimens.hundredTen + descriptionExtraTopPad;
+                  final gridConfig =
+                      IsmLiveDelegate.streamScreenConfigure.publisherGridConfig;
+                  // PK keeps the side-by-side grid: its V/S intro animation and
+                  // centre overlays assume two equal columns.
+                  if (gridConfig != null && !controller.isPk) {
+                    return _AdaptivePublisherGrid(
+                      controller: controller,
+                      config: gridConfig,
+                      constraints: constraints,
+                    );
+                  }
 
-                  final mq = MediaQuery.of(context);
-                  final imeBottom = mq.viewInsets.bottom;
-                  final viewportCap =
-                      max(1.0, mq.size.height - mq.viewPadding.vertical);
-                  // Ancestors may shrink [constraints.maxHeight] when the IME is open.
-                  // Use full-viewport height for grid math so tiles match the full-bleed
-                  // video layer; [UnconstrainedBox] below lets this paint past the
-                  // shrunk layout box when needed (stream Stack uses [Clip.none]).
-                  final layoutViewportHeight = min(
-                    constraints.maxHeight + imeBottom,
-                    viewportCap,
+                  final (:topPad, :layoutViewportHeight) = _gridViewport(
+                    context,
+                    controller,
+                    constraints,
+                    respectStreamHeader: true,
                   );
 
                   final maxGridHeight = max(1.0, layoutViewportHeight - topPad);
@@ -464,6 +462,176 @@ class IsmLivePublisherGrid extends StatelessWidget {
           },
         ),
       );
+}
+
+/// Top inset and IME-safe viewport height shared by the multi-participant grids.
+({double topPad, double layoutViewportHeight}) _gridViewport(
+  BuildContext context,
+  IsmLiveStreamController controller,
+  BoxConstraints constraints, {
+  required bool respectStreamHeader,
+}) {
+  final descriptionExtraTopPad =
+      respectStreamHeader && IsmLiveApp.showStreamHeader
+          ? IsmLivePublisherGrid.extraTopPaddingForStreamDescription(
+              context,
+              controller.descriptionController.text,
+              constraints.maxWidth,
+            )
+          : 0.0;
+  final topPad = respectStreamHeader
+      ? IsmLiveDimens.hundredTen + descriptionExtraTopPad
+      : 0.0;
+
+  final mq = MediaQuery.of(context);
+  final imeBottom = mq.viewInsets.bottom;
+  final viewportCap = max(1.0, mq.size.height - mq.viewPadding.vertical);
+  // Ancestors may shrink [constraints.maxHeight] when the IME is open.
+  // Use full-viewport height for grid math so tiles match the full-bleed
+  // video layer; [UnconstrainedBox] lets this paint past the shrunk layout
+  // box when needed (stream Stack uses [Clip.none]).
+  final layoutViewportHeight = min(
+    constraints.maxHeight + imeBottom,
+    viewportCap,
+  );
+  return (topPad: topPad, layoutViewportHeight: layoutViewportHeight);
+}
+
+/// WhatsApp-call style grid: rows of equal-width tiles, host first (and
+/// optionally alone / taller on top), with spacing, rounded corners and an
+/// optional host highlight. Configured via [IsmLivePublisherGridConfig].
+class _AdaptivePublisherGrid extends StatelessWidget {
+  const _AdaptivePublisherGrid({
+    required this.controller,
+    required this.config,
+    required this.constraints,
+  });
+
+  final IsmLiveStreamController controller;
+  final IsmLivePublisherGridConfig config;
+  final BoxConstraints constraints;
+
+  /// Flex values must be ints; scale so a fractional host row flex works.
+  static const int _flexScale = 100;
+
+  Widget _tile(BuildContext context, int index, int participantCount) {
+    final isHost = index == 0;
+    final radius = BorderRadius.circular(config.tileBorderRadius);
+
+    final hostBorder = config.hostTileBorder ??
+        BorderSide(
+          color: context.liveTheme?.primaryColor ?? IsmLiveColors.primary,
+          width: IsmLiveDimens.two,
+        );
+    final border =
+        isHost && config.highlightHost ? hostBorder : config.tileBorder;
+
+    var child = _multiParticipantTile(
+      controller,
+      index,
+      participantCount: participantCount,
+    );
+
+    final overlayBuilder = config.tileOverlayBuilder;
+    if (overlayBuilder != null) {
+      final participant = controller.participantList[index].participant;
+      final overlay = overlayBuilder(
+        context,
+        IsmLivePublisherTileInfo(
+          index: index,
+          userId: participant.identity,
+          name: _participantFullName(controller, index),
+          imageUrl: _participantProfileImageUrl(controller, index),
+          isHost: isHost,
+          isLocal: participant is LocalParticipant,
+        ),
+      );
+      if (overlay != null) {
+        child = Stack(
+          fit: StackFit.expand,
+          children: [child, overlay],
+        );
+      }
+    }
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: radius),
+      foregroundDecoration: border == null || border == BorderSide.none
+          ? null
+          : BoxDecoration(
+              borderRadius: radius,
+              border: Border.fromBorderSide(border),
+            ),
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final participantCount = controller.participantList.length;
+    final rows = config.rowsFor(participantCount);
+    final spacing = config.tileSpacing;
+
+    final (:topPad, :layoutViewportHeight) = _gridViewport(
+      context,
+      controller,
+      constraints,
+      respectStreamHeader: config.respectStreamHeader,
+    );
+
+    final hostAloneOnTop =
+        config.focusHost && rows.length > 1 && rows.first == 1;
+
+    var start = 0;
+    final rowWidgets = <Widget>[];
+    for (var r = 0; r < rows.length; r++) {
+      final rowStart = start;
+      final count = rows[r];
+      start += count;
+      if (r > 0) rowWidgets.add(SizedBox(height: spacing));
+      rowWidgets.add(
+        Expanded(
+          flex: r == 0 && hostAloneOnTop
+              ? (config.hostRowFlex * _flexScale).round()
+              : _flexScale,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < count; i++) ...[
+                if (i > 0) SizedBox(width: spacing),
+                Expanded(
+                  child: _tile(context, rowStart + i, participantCount),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: UnconstrainedBox(
+        constrainedAxis: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: SizedBox(
+          width: constraints.maxWidth,
+          height: layoutViewportHeight,
+          child: ColoredBox(
+            color: config.backgroundColor,
+            child: Padding(
+              padding: config.padding + EdgeInsets.only(top: topPad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: rowWidgets,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RtmlView extends StatelessWidget {
