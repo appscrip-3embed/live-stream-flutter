@@ -150,6 +150,10 @@ class RecordingVideoCacheManager {
     // each running [_createAndInitialize] and thrashing ExoPlayer.
     final completer = Completer<VideoPlayerController>();
     final tracked = completer.future;
+    // Only coalesced callers listen to this future. With none, a failed load
+    // would surface as an unhandled error (and pause the debugger) even though
+    // the original caller handles the rethrow below. Listeners still get it.
+    tracked.ignore();
     _inflight[url] = tracked;
 
     try {

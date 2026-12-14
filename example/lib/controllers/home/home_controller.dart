@@ -8,6 +8,7 @@ import 'package:appscrip_live_stream_component_example/models/models.dart';
 import 'package:appscrip_live_stream_component_example/res/res.dart';
 import 'package:appscrip_live_stream_component_example/utils/utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class _ExampleAnalyticsDelegate extends IsmLiveAnalyticsDelegate {
@@ -76,6 +77,12 @@ class HomeController extends GetxController {
       productionMode: true,
       excludeGuestUsers: true,
       streamScreenConfigure: IsmLiveStreamScreenConfigure(
+        // Matches main.dart: the app is portrait-only in code, so restore
+        // that (not Info.plist's landscape) when the SDK releases its lock.
+        orientationsAfterStream: const [
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ],
         showGiftMessagesInChat: true,
         showStreamMemberCount: true,
         useGridLayoutForMultipleParticipants: true,

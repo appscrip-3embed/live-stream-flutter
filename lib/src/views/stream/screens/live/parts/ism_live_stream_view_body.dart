@@ -363,6 +363,20 @@ class _IsmLiveStreamViewState extends State<_IsmLiveStreamView> {
                             child: const ColoredBox(color: Colors.transparent),
                           ),
                         ),
+                      // Portrait-only prompt for publishers holding the phone
+                      // sideways (camera is paused meanwhile). Sits above the
+                      // video but below the controls, so end-stream and chat
+                      // stay reachable.
+                      if (isActiveStreamPage)
+                        Positioned.fill(
+                          child: Obx(
+                            () => controller.showPortraitPrompt
+                                ? const IsmLivePortraitRequiredOverlay(
+                                    videoPaused: true,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
                       if (isActiveStreamPage ||
                           (widget.isSchedule &&
                               !IsmLiveStreamId.isValid(widget.streamId)))

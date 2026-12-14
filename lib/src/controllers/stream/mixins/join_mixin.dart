@@ -19,7 +19,11 @@ mixin StreamJoinMixin {
   //   - publish options / simulcast layers
   // ---------------------------------------------------------------------------
 
-  // HD: 1080p portrait, 30fps ~6Mbps (industry-standard live baseline)
+  // HD: 1080p, 30fps ~6Mbps (industry-standard live baseline).
+  // Dimensions are the camera sensor's native landscape size (1920x1080);
+  // WebRTC rotates frames to the device orientation, so the published video
+  // is portrait only while the phone is upright. Portrait is enforced by
+  // [StreamOrientationGuardMixin], not by these presets.
   static const lk.VideoParameters _lkHdVideoParams = lk.VideoParameters(
     dimensions: // lk.VideoDimensions(1080, 1920),
         lk.VideoDimensionsPresets.h1080_169,

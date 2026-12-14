@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Recording player: the stream cover image now also shows behind the
+  "failed to load" message, and is served from the same image cache as the
+  stream listing.
 - Added `onError` (`IsmLiveErrorCallback` / `IsmLiveSdkError`) to
   `IsmLiveApp.configureInterface` for reporting API, MQTT, LiveKit and internal
   SDK failures (e.g. to Sentry).

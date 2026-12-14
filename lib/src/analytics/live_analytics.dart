@@ -100,7 +100,8 @@ enum IsmLiveAnalyticsEventType {
   mqttSubscriptionFailed,
   mqttTopicsResubscribed,
   screenView,
-  recordingVideoLoadFailure;
+  recordingVideoLoadFailure,
+  publisherLandscapeBlocked;
 
   String get wireName {
     switch (this) {
@@ -258,6 +259,8 @@ enum IsmLiveAnalyticsEventType {
         return IsmLiveAnalyticsEvent.screenView;
       case IsmLiveAnalyticsEventType.recordingVideoLoadFailure:
         return IsmLiveAnalyticsEvent.recordingVideoLoadFailure;
+      case IsmLiveAnalyticsEventType.publisherLandscapeBlocked:
+        return IsmLiveAnalyticsEvent.publisherLandscapeBlocked;
     }
   }
 
@@ -448,6 +451,11 @@ class IsmLiveAnalyticsEvent {
   // Navigation / screen transitions
   static const String screenView = 'ism_live_screen_view';
 
+  /// Publisher held the phone in landscape; camera was paused until portrait.
+  /// Properties: `stream_id`, `duration_ms` (time spent in landscape).
+  static const String publisherLandscapeBlocked =
+      'ism_live_publisher_landscape_blocked';
+
   // Stream recording playback
   static const String recordingVideoLoadFailure =
       'ism_live_recording_video_load_failure';
@@ -553,6 +561,9 @@ class IsmLiveAnalyticsEvent {
 
     // Stream recording playback
     recordingVideoLoadFailure,
+
+    // Publisher orientation guard
+    publisherLandscapeBlocked,
   };
 
   /// Enum-typed variant of [all].

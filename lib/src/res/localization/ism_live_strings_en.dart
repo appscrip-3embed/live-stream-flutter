@@ -265,6 +265,11 @@ const Map<String, String> ismLiveStringsEn = {
   'insufficientGiftBalance':
       'Balance is not sufficient to send gift\n Add coins to the wallet ',
   'noPlayableRecordingUrl': 'No playable recording URL for this stream',
+  'rotateToPortrait': 'Rotate to portrait',
+  'portraitOnlyVideoPaused':
+      'Live streams are portrait only. Your video is paused until you hold your phone upright.',
+  'portraitOnlyHint':
+      'Live streams are portrait only. Hold your phone upright to go live.',
   'removeModeratorConfirm':
       'Are you sure you want to remove %s as moderator?',
   'timeoutErrorTitle': 'Timeout Error',

@@ -62,6 +62,9 @@ class IsmGoLiveView extends StatelessWidget {
           // Build lightweight placeholder on first frame so transition doesn't stall (see builder).
           controller.goLiveContentReady = false;
 
+          // Streams are portrait only: keep the preview UI upright too.
+          IsmLivePortraitLock.acquire(IsmLivePortraitLock.goLiveOwner);
+
           // Ensure stream is marked as inactive to prevent any dialogs from background lifecycle mixin
           // This prevents _showConnectionFailedDialog from showing when navigating from stream_view
           controller.setStreamActive(false, false);
@@ -137,6 +140,10 @@ class IsmGoLiveView extends StatelessWidget {
           //     false); // Don't call disposeAnimationController here
           controller.goLiveContentReady = false;
 
+          // Ref-counted: if the stream view already took the lock, the UI
+          // stays portrait; otherwise the app's orientations are restored.
+          IsmLivePortraitLock.release(IsmLivePortraitLock.goLiveOwner);
+
           // Store camera controller reference before clearing
           // This prevents the UI from trying to use it during disposal
           final cameraController = controller.cameraController;
@@ -188,6 +195,8 @@ class IsmGoLiveView extends StatelessWidget {
                 const Positioned.fill(
                   child: _CameraPreviewBackground(),
                 ),
+                // "Rotate to portrait" hint while the phone is sideways.
+                const Positioned.fill(child: IsmLiveLandscapePrompt()),
                 SingleChildScrollView(
                   padding: IsmLiveDimens.edgeInsets16,
                   child: Column(

@@ -129,6 +129,14 @@ mixin StreamJoinCameraMixin on StreamJoinMixin {
       var localVideo = tracks[0] as lk.LocalVideoTrack;
       var localAudio = tracks[1] as lk.LocalAudioTrack;
 
+      // Streams are portrait only. If the phone is already sideways, silence
+      // the new track before it is published so no landscape frame goes out.
+      _controller.startOrientationGuard();
+      final disabledForLandscape = _controller.isLandscapeBlocked.value;
+      if (disabledForLandscape) {
+        await localVideo.disable();
+      }
+
       await Future.wait<dynamic>([
         _controller.room!.localParticipant!.publishVideoTrack(localVideo),
         _controller.room!.localParticipant!.publishAudioTrack(localAudio),
@@ -137,6 +145,14 @@ mixin StreamJoinCameraMixin on StreamJoinMixin {
       // while tracks are live (e.g. after foreground room rebuild).
       _controller.videoOn = true;
       _controller.audioOn = true;
+      if (disabledForLandscape && !_controller.isLandscapeBlocked.value) {
+        // Phone turned upright while publishing: send video after all.
+        await localVideo.enable();
+      } else {
+        // Turns the disabled track into a proper mute (or re-checks if the
+        // phone rotated while publishing).
+        await _controller.enforcePortraitGuard();
+      }
     } catch (e) {
       IsmLiveLog.error('enableMyVideo error: $e');
       // Don't rethrow - let the stream continue without video/audio if needed
@@ -195,9 +211,16 @@ mixin StreamJoinCameraMixin on StreamJoinMixin {
     final participant = _controller.room?.localParticipant;
     if (participant == null) return;
     _controller.videoOn = true;
+    _controller.startOrientationGuard();
+    if (_controller.isLandscapeBlocked.value) {
+      // Still sideways: keep the camera off until the phone is upright.
+      _controller._deferCameraUntilPortrait();
+      return;
+    }
     try {
       await participant.setCameraEnabled(true);
       await _syncPublishedCameraToControllerPosition(participant);
+      await _controller.enforcePortraitGuard();
       _controller.update();
     } catch (error) {
       // After a full rejoin, `enableMyVideo()` may already publish camera; a second

@@ -1,6 +1,7 @@
 export 'app_settings.dart';
 export 'bottom_sheet_nav.dart';
 export 'debouncer.dart';
+export 'device_orientation.dart';
 export 'enums.dart';
 export 'stream_id_validation.dart';
 export 'extensions.dart';

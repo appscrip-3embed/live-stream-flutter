@@ -276,6 +276,11 @@ const Map<String, String> ismLiveStringsFr = {
       'Solde insuffisant pour envoyer un cadeau\n Ajoutez des pièces au portefeuille ',
   'noPlayableRecordingUrl':
       'Aucune URL d\'enregistrement lisible pour ce stream',
+  'rotateToPortrait': 'Passez en mode portrait',
+  'portraitOnlyVideoPaused':
+      'Les lives sont uniquement en portrait. Votre vidéo est en pause jusqu\'à ce que vous teniez votre téléphone à la verticale.',
+  'portraitOnlyHint':
+      'Les lives sont uniquement en portrait. Tenez votre téléphone à la verticale pour passer en direct.',
   'removeModeratorConfirm':
       'Êtes-vous sûr de vouloir retirer %s comme modérateur ?',
   'timeoutErrorTitle': 'Erreur de délai d\'attente',
