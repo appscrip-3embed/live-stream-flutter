@@ -359,7 +359,16 @@ class _IsmLiveStreamViewState extends State<_IsmLiveStreamView> {
                         Positioned.fill(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: _toggleOverlays,
+                            // The spotlight co-host grid gets first refusal
+                            // (focus a tile, open "+N"); every other tap
+                            // toggles the overlays as before.
+                            onTapUp: (details) {
+                              if (!IsmLivePublisherGrid.handleTap(
+                                details.globalPosition,
+                              )) {
+                                _toggleOverlays();
+                              }
+                            },
                             child: const ColoredBox(color: Colors.transparent),
                           ),
                         ),

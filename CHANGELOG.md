@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Spotlight co-host grid: when `publisherGridConfig` is set (and the stream is
+  not a PK battle), the stage now shows the host in a full-width tile at the
+  bottom with up to 6 co-host tiles above it (rows 1 / 2 / 3, 2+2, 3+2, 3+3).
+  From 7 co-hosts the last slot becomes a "+N" tile; those co-hosts stay live
+  on audio and are listed in the new "Everyone on this live" sheet
+  (`IsmLiveCoHostPeopleSheet`). Tap a co-host to put them in the spotlight on
+  your own screen; tap again or "Back to default" to return. Name labels carry
+  a HOST badge and the mic-off icon; whoever is talking gets a white ring.
+  Without `publisherGridConfig`, the default grid, the column layout, PK,
+  RTMP and single-publisher views are unchanged.
+- `IsmLivePublisherGridConfig`: new `maxVideoTiles`, `stageBottomInset`,
+  `enableTapToFocus`, `showTalkingRing` and `showOverflowTile`.
+  `twoParticipantAxis`, `maxColumns`, `rowDistribution`, `focusHost` and
+  `hostRowFlex` are deprecated: the spotlight layout ignores them.
+- `IsmLivePublisherTileInfo`: new `isSpotlight` and `isScreenShare`.
+- `ParticipantWidget.widgetFor` and the local/remote participant widgets take
+  optional `showCenteredMuteBadge` (default `true`) and `cameraOffCaption`.
+- New `IsmLivePublisherGrid.handleTap` and the pure `IsmLiveSpotlightLayout`
+  helpers.
 - Recording player: the stream cover image now also shows behind the
   "failed to load" message, and is served from the same image cache as the
   stream listing.

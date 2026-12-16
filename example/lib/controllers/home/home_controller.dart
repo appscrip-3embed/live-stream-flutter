@@ -87,14 +87,13 @@ class HomeController extends GetxController {
         showStreamMemberCount: true,
         useGridLayoutForMultipleParticipants: true,
         showParticipantFullNamesInPublisherGrid: true,
-        // WhatsApp-call style grid: 2 → stacked, 3 → host on top + 2 below.
+        // Spotlight co-host grid: host in a big tile at the bottom, up to 6
+        // co-hosts above it, "+N" for the rest (live on audio).
         publisherGridConfig: const IsmLivePublisherGridConfig(
           tileSpacing: 6,
           tileBorderRadius: 14,
           padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          hostRowFlex: 1.5,
-          // twoParticipantAxis: Axis.horizontal, // side-by-side for 2
-          // rowDistribution: (count) => count == 4 ? [1, 3] : null,
+          // maxVideoTiles: 4, // "+N" from the 4th co-host
           // tileOverlayBuilder: (context, info) => info.isHost
           //     ? const Align(
           //         alignment: Alignment.topRight,

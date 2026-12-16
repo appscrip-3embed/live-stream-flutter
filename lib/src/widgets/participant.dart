@@ -23,6 +23,8 @@ abstract class ParticipantWidget extends StatefulWidget {
     bool isWinner = false,
     bool isViewer = false,
     bool isFirstIndex = false,
+    bool showCenteredMuteBadge = true,
+    String? cameraOffCaption,
   }) {
     if (participantTrack.participant is LocalParticipant) {
       return LocalParticipantWidget(
@@ -37,6 +39,8 @@ abstract class ParticipantWidget extends StatefulWidget {
         isFirstIndex,
         imageUrl: imageUrl,
         showFullVideo: showFullVideo,
+        showCenteredMuteBadge: showCenteredMuteBadge,
+        cameraOffCaption: cameraOffCaption,
       );
     } else if (participantTrack.participant is RemoteParticipant) {
       return RemoteParticipantWidget(
@@ -51,6 +55,8 @@ abstract class ParticipantWidget extends StatefulWidget {
         isFirstIndex,
         imageUrl: imageUrl,
         showFullVideo: showFullVideo,
+        showCenteredMuteBadge: showCenteredMuteBadge,
+        cameraOffCaption: cameraOffCaption,
       );
     }
     throw UnimplementedError('Unknown participant type');
@@ -75,6 +81,14 @@ abstract class ParticipantWidget extends StatefulWidget {
   abstract final bool isViewer;
   abstract final bool isFirstIndex;
 
+  /// When `false`, the mic-off badge in the middle of the tile is not drawn
+  /// (the spotlight grid shows it in the name label instead).
+  bool get showCenteredMuteBadge => true;
+
+  /// When set, shown under the avatar instead of the name while the camera
+  /// is off.
+  String? get cameraOffCaption => null;
+
   final VideoQuality quality;
 }
 
@@ -91,6 +105,8 @@ class LocalParticipantWidget extends ParticipantWidget {
     this.isFirstIndex, {
     this.imageUrl,
     this.showFullVideo = false,
+    this.showCenteredMuteBadge = true,
+    this.cameraOffCaption,
     super.key,
   });
   @override
@@ -115,6 +131,10 @@ class LocalParticipantWidget extends ParticipantWidget {
   final bool isViewer;
   @override
   final bool isFirstIndex;
+  @override
+  final bool showCenteredMuteBadge;
+  @override
+  final String? cameraOffCaption;
 
   @override
   State<StatefulWidget> createState() => _LocalParticipantWidgetState();
@@ -133,6 +153,8 @@ class RemoteParticipantWidget extends ParticipantWidget {
     this.isFirstIndex, {
     this.imageUrl,
     this.showFullVideo = false,
+    this.showCenteredMuteBadge = true,
+    this.cameraOffCaption,
     super.key,
   });
   @override
@@ -157,6 +179,10 @@ class RemoteParticipantWidget extends ParticipantWidget {
   final bool isViewer;
   @override
   final bool isFirstIndex;
+  @override
+  final bool showCenteredMuteBadge;
+  @override
+  final String? cameraOffCaption;
 
   @override
   State<StatefulWidget> createState() => _RemoteParticipantWidgetState();
@@ -235,7 +261,7 @@ abstract class _ParticipantWidgetState<T extends ParticipantWidget>
             activeVideoTrack != null && !activeVideoTrack!.muted
                 ? buildVideoRenderer()
                 : NoVideoWidget(
-                    name: uiData.displayName,
+                    name: widget.cameraOffCaption ?? uiData.displayName,
                     imageUrl: uiData.imageUrl,
                     initials: IsmLiveInitials.fromNames(
                       primary: uiData.displayName,
@@ -290,7 +316,7 @@ abstract class _ParticipantWidgetState<T extends ParticipantWidget>
                   ),
                 ),
               ),
-            if (isAudioMuted)
+            if (isAudioMuted && widget.showCenteredMuteBadge)
               Align(
                 alignment: Alignment.center,
                 child: IgnorePointer(

@@ -336,4 +336,17 @@ const Map<String, String> ismLiveStringsPt = {
   'deletedMessageFormat': '%s Mensagem excluída',
   'alreadyLiveOnAnotherDevice':
       'Parece que você já está ao vivo em outro dispositivo. Deseja encerrar essa transmissão?',
+  // Spotlight co-host grid
+  'coHostBadge': 'HOST',
+  'moreOnAudio': 'a mais no áudio',
+  'cameraOff': 'Câmera desligada',
+  'backToDefault': 'Voltar ao padrão',
+  'everyoneOnThisLive': 'Todos nesta live',
+  'onScreen': 'Na tela',
+  'onAudio': 'No áudio',
+  'watch': 'Assistir',
+  'watching': 'Assistindo',
+  'micOn': 'Microfone ligado',
+  'muted': 'Sem áudio',
+  'done': 'Concluído',
 };

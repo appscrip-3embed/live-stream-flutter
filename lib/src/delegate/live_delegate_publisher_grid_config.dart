@@ -10,6 +10,8 @@ class IsmLivePublisherTileInfo {
     required this.imageUrl,
     required this.isHost,
     required this.isLocal,
+    this.isSpotlight = false,
+    this.isScreenShare = false,
   });
 
   /// Position of the tile in display order (`0` is the host).
@@ -29,6 +31,12 @@ class IsmLivePublisherTileInfo {
 
   /// `true` when this tile is the current device's own camera.
   final bool isLocal;
+
+  /// `true` when this tile is the big spotlight tile.
+  final bool isSpotlight;
+
+  /// `true` when this tile shows a shared screen instead of a camera.
+  final bool isScreenShare;
 }
 
 /// Builder for a custom widget drawn on top of a publisher tile (badges,
@@ -47,19 +55,24 @@ typedef PublisherGridRowDistribution = List<int>? Function(
   int participantCount,
 );
 
-/// Configuration of the adaptive (WhatsApp-call style) multi-participant grid.
+/// Configuration of the spotlight co-host grid.
 ///
 /// Used only when [IsmLiveStreamScreenConfigure.useGridLayoutForMultipleParticipants]
 /// is `true` and this config is passed as
 /// [IsmLiveStreamScreenConfigure.publisherGridConfig]. PK battles and RTMP
-/// streams keep their dedicated layouts.
+/// streams keep their dedicated layouts, and a host with no co-hosts stays
+/// full screen.
 ///
-/// Default layout (host is always first):
-/// * 2 → stacked top / bottom (see [twoParticipantAxis])
-/// * 3 → host full width on top, 2 below
-/// * 4 → 2 × 2
-/// * 5 → host on top, then 2 + 2
-/// * 7+ → up to [maxColumns] per row, extra tiles share the host row
+/// Layout (see [IsmLiveSpotlightLayout]): the host (or the shared screen, or
+/// the co-host a viewer tapped) fills a full-width spotlight tile at the
+/// bottom of the stage; co-hosts share the strip above it in join order:
+/// * 1, 2 or 3 co-hosts → one row (strip is 40% / 40% / 45% of the stage)
+/// * 4, 5, 6 co-hosts → 2+2, 3+2, 3+3 (strip is 50% of the stage)
+/// * more than [maxVideoTiles] co-hosts → the last slot becomes a "+N" tile;
+///   co-hosts behind it stay live on audio (their video is not rendered).
+///
+/// Tapping a co-host puts them in the spotlight on this device only; tapping
+/// "+N" opens "Everyone on this live".
 class IsmLivePublisherGridConfig {
   const IsmLivePublisherGridConfig({
     this.twoParticipantAxis = Axis.vertical,
@@ -76,26 +89,41 @@ class IsmLivePublisherGridConfig {
     this.highlightHost = true,
     this.hostTileBorder,
     this.tileOverlayBuilder,
+    this.maxVideoTiles = 6,
+    this.stageBottomInset,
+    this.enableTapToFocus = true,
+    this.showTalkingRing = true,
+    this.showOverflowTile = true,
   })  : assert(maxColumns >= 2, 'maxColumns must be at least 2'),
-        assert(hostRowFlex > 0, 'hostRowFlex must be positive');
+        assert(hostRowFlex > 0, 'hostRowFlex must be positive'),
+        assert(
+          maxVideoTiles >= 2 && maxVideoTiles <= 6,
+          'maxVideoTiles must be between 2 and 6',
+        );
+
+  static const String _ignoredBySpotlight =
+      'Ignored by the spotlight co-host layout. Kept for source compatibility.';
 
   /// Layout for exactly 2 participants.
   ///
   /// [Axis.vertical] stacks them top / bottom (full width each),
   /// [Axis.horizontal] places them side by side.
+  @Deprecated(_ignoredBySpotlight)
   final Axis twoParticipantAxis;
 
   /// Maximum number of tiles in one row for large groups (7+). Minimum 2.
+  @Deprecated(_ignoredBySpotlight)
   final int maxColumns;
 
   /// Optional custom row distribution. See [PublisherGridRowDistribution].
+  @Deprecated(_ignoredBySpotlight)
   final PublisherGridRowDistribution? rowDistribution;
 
   /// Gap between tiles, horizontally and vertically.
   final double tileSpacing;
 
-  /// Margin around the whole grid. Use a bottom value to keep the chat area
-  /// clear of video tiles.
+  /// Inset of the stage from the screen edges (and from the header and the
+  /// comment box). The design uses 8 on each side.
   final EdgeInsets padding;
 
   /// Corner radius of each tile.
@@ -115,21 +143,45 @@ class IsmLivePublisherGridConfig {
   /// When `true` and the tiles do not divide evenly into rows, the host row
   /// gets fewer tiles (so the host tile is wider), e.g. 3 → `[1, 2]`.
   /// When `false`, the last row gets fewer tiles instead, e.g. 3 → `[2, 1]`.
+  @Deprecated(_ignoredBySpotlight)
   final bool focusHost;
 
   /// Height of the host row relative to the other rows when the host is alone
   /// in it and [focusHost] is `true`. `1.0` makes all rows equal.
+  @Deprecated(_ignoredBySpotlight)
   final double hostRowFlex;
 
-  /// When `true`, the host tile gets [hostTileBorder].
+  /// When `true`, the spotlight tile gets [hostTileBorder]. The ring marks
+  /// the host and moves to whoever is in focus.
   final bool highlightHost;
 
-  /// Border of the host tile when [highlightHost] is `true`. When `null`,
-  /// a 2px border in the live theme primary colour is used.
+  /// Border of the spotlight tile when [highlightHost] is `true`. When
+  /// `null`, a 2px border in the live theme primary colour is used.
   final BorderSide? hostTileBorder;
 
-  /// Optional custom widget drawn on top of each tile.
+  /// Optional custom widget drawn on top of each video tile.
   final PublisherTileOverlayBuilder? tileOverlayBuilder;
+
+  /// Most co-host video tiles on screen (2–6). With more co-hosts than this,
+  /// the last slot becomes a "+N" tile (see [showOverflowTile]).
+  final int maxVideoTiles;
+
+  /// Space kept free below the stage for the comment box and product card.
+  /// When `null`, the SDK reserves the same space as its own comment box,
+  /// plus the bottom safe area.
+  final double? stageBottomInset;
+
+  /// When `true`, tapping a co-host puts them in the spotlight on this
+  /// device only, and tapping the spotlight again goes back to default.
+  final bool enableTapToFocus;
+
+  /// When `true`, a white ring is drawn around the tile of whoever is talking.
+  final bool showTalkingRing;
+
+  /// When `true`, co-hosts past [maxVideoTiles] are grouped in a "+N" tile
+  /// that opens "Everyone on this live". When `false`, only the first
+  /// [maxVideoTiles] co-hosts are shown and the rest are only heard.
+  final bool showOverflowTile;
 
   IsmLivePublisherGridConfig copyWith({
     Axis? twoParticipantAxis,
@@ -146,6 +198,11 @@ class IsmLivePublisherGridConfig {
     bool? highlightHost,
     BorderSide? hostTileBorder,
     PublisherTileOverlayBuilder? tileOverlayBuilder,
+    int? maxVideoTiles,
+    double? stageBottomInset,
+    bool? enableTapToFocus,
+    bool? showTalkingRing,
+    bool? showOverflowTile,
   }) =>
       IsmLivePublisherGridConfig(
         twoParticipantAxis: twoParticipantAxis ?? this.twoParticipantAxis,
@@ -162,9 +219,16 @@ class IsmLivePublisherGridConfig {
         highlightHost: highlightHost ?? this.highlightHost,
         hostTileBorder: hostTileBorder ?? this.hostTileBorder,
         tileOverlayBuilder: tileOverlayBuilder ?? this.tileOverlayBuilder,
+        maxVideoTiles: maxVideoTiles ?? this.maxVideoTiles,
+        stageBottomInset: stageBottomInset ?? this.stageBottomInset,
+        enableTapToFocus: enableTapToFocus ?? this.enableTapToFocus,
+        showTalkingRing: showTalkingRing ?? this.showTalkingRing,
+        showOverflowTile: showOverflowTile ?? this.showOverflowTile,
       );
 
-  /// Tiles per row, top to bottom, for [participantCount] participants.
+  /// Tiles per row, top to bottom, for [participantCount] participants, as
+  /// used by the previous adaptive grid. The spotlight layout uses
+  /// [IsmLiveSpotlightLayout] instead; this stays for source compatibility.
   List<int> rowsFor(int participantCount) {
     final n = participantCount;
     if (n <= 0) return const <int>[];
@@ -196,5 +260,154 @@ class IsmLivePublisherGridConfig {
       }
     }
     return List<int>.unmodifiable(rows);
+  }
+}
+
+/// Where the spotlight tile sits on the stage.
+enum IsmLiveSpotlightPosition {
+  /// Spotlight at the bottom, co-host strip above it (default).
+  bottom,
+
+  /// Spotlight on top, co-host strip below it.
+  top,
+}
+
+/// Tile rects computed by [IsmLiveSpotlightLayout.compute], relative to the
+/// stage's top-left corner.
+class IsmLiveSpotlightLayoutResult {
+  const IsmLiveSpotlightLayoutResult({
+    required this.spotlight,
+    required this.strip,
+  });
+
+  /// The big, full-width tile.
+  final Rect spotlight;
+
+  /// Strip slots in reading order (left to right, top to bottom).
+  final List<Rect> strip;
+}
+
+/// Pure layout math for the spotlight co-host grid. No widgets, so it can be
+/// unit tested.
+class IsmLiveSpotlightLayout {
+  const IsmLiveSpotlightLayout._();
+
+  /// Largest number of strip slots (co-host tiles plus the "+N" tile).
+  static const int maxStripSlots = 6;
+
+  /// Tiles per strip row for [count] strip slots: 1, 2, 3 in a row, then
+  /// 2+2, 3+2, 3+3.
+  static List<int> stripRows(int count) {
+    if (count <= 0) return const <int>[];
+    if (count <= 3) return <int>[count];
+    if (count == 4) return const <int>[2, 2];
+    if (count == 5) return const <int>[3, 2];
+    return const <int>[3, 3];
+  }
+
+  /// Share of the stage height given to the strip for [count] strip slots.
+  static double stripFraction(int count) {
+    if (count <= 2) return 0.4;
+    if (count == 3) return 0.45;
+    return 0.5;
+  }
+
+  /// Splits [stage] into the spotlight tile and [stripCount] strip slots
+  /// (clamped to [maxStripSlots]), with [gap] between tiles.
+  static IsmLiveSpotlightLayoutResult compute({
+    required Size stage,
+    required int stripCount,
+    double gap = 4,
+    IsmLiveSpotlightPosition position = IsmLiveSpotlightPosition.bottom,
+  }) {
+    final w = stage.width;
+    final h = stage.height;
+    final count = stripCount.clamp(0, maxStripSlots);
+    if (count == 0) {
+      return IsmLiveSpotlightLayoutResult(
+        spotlight: Rect.fromLTWH(0, 0, w, h),
+        strip: const <Rect>[],
+      );
+    }
+
+    final rows = stripRows(count);
+    final stripH = ((h - gap) * stripFraction(count)).roundToDouble();
+    final bigH = h - stripH - gap;
+    final onTop = position == IsmLiveSpotlightPosition.top;
+    final bigY = onTop ? 0.0 : stripH + gap;
+    final stripY = onTop ? bigH + gap : 0.0;
+
+    final rowH = (stripH - gap * (rows.length - 1)) / rows.length;
+    final strip = <Rect>[];
+    for (var r = 0; r < rows.length; r++) {
+      final cols = rows[r];
+      final tileW = (w - gap * (cols - 1)) / cols;
+      for (var c = 0; c < cols; c++) {
+        strip.add(
+          Rect.fromLTWH(
+            c * (tileW + gap),
+            stripY + r * (rowH + gap),
+            tileW,
+            rowH,
+          ),
+        );
+      }
+    }
+    return IsmLiveSpotlightLayoutResult(
+      spotlight: Rect.fromLTWH(0, bigY, w, bigH),
+      strip: strip,
+    );
+  }
+
+  /// How many co-hosts get a video tile out of [coHostCount].
+  ///
+  /// With an overflow tile, past [maxVideoTiles] the last slot is the "+N"
+  /// tile, so one fewer co-host is shown.
+  static int videoTileCount(
+    int coHostCount, {
+    int maxVideoTiles = maxStripSlots,
+    bool showOverflowTile = true,
+  }) {
+    if (coHostCount <= maxVideoTiles) return coHostCount;
+    return showOverflowTile ? maxVideoTiles - 1 : maxVideoTiles;
+  }
+
+  /// Who keeps a video tile, given everyone in join order ([order]) and who
+  /// had one before ([previous]).
+  ///
+  /// People who left are dropped; when there are too many, the last ones go
+  /// (never [keep]); free slots are filled in join order. Nobody already on
+  /// screen is reordered.
+  static List<T> reconcileStage<T>({
+    required List<T> order,
+    required List<T> previous,
+    required int capacity,
+    T? keep,
+  }) {
+    final stage = previous.where(order.contains).toList();
+    while (stage.length > capacity && stage.isNotEmpty) {
+      var j = stage.length - 1;
+      while (j > 0 && stage[j] == keep) {
+        j--;
+      }
+      stage.removeAt(j);
+    }
+    for (var i = 0; i < order.length && stage.length < capacity; i++) {
+      if (!stage.contains(order[i])) stage.add(order[i]);
+    }
+    return stage;
+  }
+
+  /// Puts [id] on screen by giving it the last slot that isn't [protect].
+  /// Returns [stage] unchanged when [id] is already on it or it is empty.
+  static List<T> ensureOnStage<T>(List<T> stage, T id, {T? protect}) {
+    if (stage.contains(id) || stage.isEmpty) return stage;
+    final next = List<T>.of(stage);
+    var j = next.length - 1;
+    while (j > 0 && next[j] == protect) {
+      j--;
+    }
+    next[j] = id;
+    return next;
   }
 }
