@@ -476,11 +476,17 @@ class IsmLivePublisherGrid extends StatelessWidget {
 }
 
 /// Top inset and IME-safe viewport height shared by the multi-participant grids.
+///
+/// The grids are drawn from the top of the screen (the stream body's
+/// [SafeArea] is off). With [fullBleed] the viewport is the whole screen
+/// height, so callers reserve the safe areas themselves; without it the
+/// height is capped at the screen minus both safe areas (legacy grid).
 ({double topPad, double layoutViewportHeight}) _gridViewport(
   BuildContext context,
   IsmLiveStreamController controller,
   BoxConstraints constraints, {
   required bool respectStreamHeader,
+  bool fullBleed = false,
 }) {
   final descriptionExtraTopPad =
       respectStreamHeader && IsmLiveApp.showStreamHeader
@@ -496,7 +502,10 @@ class IsmLivePublisherGrid extends StatelessWidget {
 
   final mq = MediaQuery.of(context);
   final imeBottom = mq.viewInsets.bottom;
-  final viewportCap = max(1.0, mq.size.height - mq.viewPadding.vertical);
+  final viewportCap = max(
+    1.0,
+    fullBleed ? mq.size.height : mq.size.height - mq.viewPadding.vertical,
+  );
   // Ancestors may shrink [constraints.maxHeight] when the IME is open.
   // Use full-viewport height for grid math so tiles match the full-bleed
   // video layer; [UnconstrainedBox] lets this paint past the shrunk layout
@@ -847,18 +856,22 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
       controller,
       constraints,
       respectStreamHeader: config.respectStreamHeader,
+      fullBleed: true,
     );
     final mq = MediaQuery.of(context);
+    // The comment box sits in a SafeArea(top: false): it reserves its own
+    // height plus the bottom safe area, measured from the screen bottom.
     final bottomInset = config.stageBottomInset ??
         (IsmLiveDimens.sixty + mq.viewPadding.bottom);
-    final pad = config.padding;
-    final stageOrigin = Offset(pad.left, topPad + pad.top);
-    final stageSize = Size(
-      max(1.0, constraints.maxWidth - pad.horizontal),
-      max(1.0, layoutViewportHeight - stageOrigin.dy - pad.bottom - bottomInset),
+    final stageRect = IsmLiveSpotlightLayout.stageRect(
+      viewport: Size(constraints.maxWidth, layoutViewportHeight),
+      topPad: topPad,
+      padding: config.padding,
+      bottomInset: bottomInset,
     );
+    final stageOrigin = stageRect.topLeft;
     final layout = IsmLiveSpotlightLayout.compute(
-      stage: stageSize,
+      stage: stageRect.size,
       stripCount: stripKeys.length + (showOverflow ? 1 : 0),
       gap: config.tileSpacing,
     );

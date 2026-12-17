@@ -20,7 +20,15 @@
 - `ParticipantWidget.widgetFor` and the local/remote participant widgets take
   optional `showCenteredMuteBadge` (default `true`) and `cameraOffCaption`.
 - New `IsmLivePublisherGrid.handleTap` and the pure `IsmLiveSpotlightLayout`
-  helpers.
+  helpers (including `IsmLiveSpotlightLayout.stageRect`).
+- Spotlight co-host grid: the stage now ends `padding.bottom` (8 pt) above the
+  comment box. It used to end about top + bottom safe area too high (~93 pt on
+  a Dynamic Island iPhone), leaving an empty band. Apps that compensated with
+  `stageBottomInset` (e.g. `60.sp + 8 - viewPadding.top`) should remove it.
+- `IsmLivePublisherGridConfig.backgroundColor` now defaults to
+  `Colors.transparent` (was black), so the stream cover shows behind the tiles.
+- `IsmLivePublisherGridConfig.padding` now defaults to `EdgeInsets.all(8)`
+  (was 4), matching the design.
 - Recording player: the stream cover image now also shows behind the
   "failed to load" message, and is served from the same image cache as the
   stream listing.

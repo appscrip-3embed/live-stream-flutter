@@ -79,10 +79,10 @@ class IsmLivePublisherGridConfig {
     this.maxColumns = 3,
     this.rowDistribution,
     this.tileSpacing = 4,
-    this.padding = const EdgeInsets.all(4),
+    this.padding = const EdgeInsets.all(8),
     this.tileBorderRadius = 12,
     this.tileBorder,
-    this.backgroundColor = Colors.black,
+    this.backgroundColor = Colors.transparent,
     this.respectStreamHeader = true,
     this.focusHost = true,
     this.hostRowFlex = 1.5,
@@ -123,7 +123,7 @@ class IsmLivePublisherGridConfig {
   final double tileSpacing;
 
   /// Inset of the stage from the screen edges (and from the header and the
-  /// comment box). The design uses 8 on each side.
+  /// comment box). Defaults to 8 on each side, as in the design.
   final EdgeInsets padding;
 
   /// Corner radius of each tile.
@@ -132,7 +132,8 @@ class IsmLivePublisherGridConfig {
   /// Optional border drawn on every non-host tile.
   final BorderSide? tileBorder;
 
-  /// Colour visible in the gaps between tiles and around the grid.
+  /// Colour visible in the gaps between tiles and around the grid. Defaults
+  /// to transparent, so the stream cover (blurred banner) shows through.
   final Color backgroundColor;
 
   /// When `true`, the grid starts below the stream header (host row, timer
@@ -310,6 +311,26 @@ class IsmLiveSpotlightLayout {
     if (count <= 2) return 0.4;
     if (count == 3) return 0.45;
     return 0.5;
+  }
+
+  /// The stage, in coordinates of a full-bleed [viewport] that starts at the
+  /// top of the screen: from [topPad] (below the stream header) down to
+  /// [bottomInset] above the bottom edge (space for the comment box, bottom
+  /// safe area included), inset by [padding].
+  static Rect stageRect({
+    required Size viewport,
+    required double topPad,
+    required EdgeInsets padding,
+    required double bottomInset,
+  }) {
+    double atLeastOne(double v) => v < 1 ? 1.0 : v;
+    final top = topPad + padding.top;
+    return Rect.fromLTWH(
+      padding.left,
+      top,
+      atLeastOne(viewport.width - padding.horizontal),
+      atLeastOne(viewport.height - top - padding.bottom - bottomInset),
+    );
   }
 
   /// Splits [stage] into the spotlight tile and [stripCount] strip slots

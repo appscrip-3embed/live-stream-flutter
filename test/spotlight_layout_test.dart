@@ -180,4 +180,36 @@ void main() {
     expect(copy.showOverflowTile, isFalse);
     expect(copy.tileSpacing, config.tileSpacing);
   });
+
+  group('IsmLiveSpotlightLayout.stageRect', () {
+    // iPhone with a Dynamic Island: 393 x 852, safe areas 59 top / 34 bottom.
+    // The grid is drawn full-bleed from the top of the screen.
+    const viewport = Size(393, 852);
+    const bottomSafeArea = 34.0;
+    const commentBox = 60.0;
+
+    test('ends 8 pt above the comment box with the default padding', () {
+      final rect = IsmLiveSpotlightLayout.stageRect(
+        viewport: viewport,
+        topPad: 110,
+        padding: const IsmLivePublisherGridConfig().padding,
+        bottomInset: commentBox + bottomSafeArea,
+      );
+      expect(rect.top, 118);
+      expect(rect.bottom, 852 - bottomSafeArea - commentBox - 8);
+      expect(rect.left, 8);
+      expect(rect.right, 393 - 8);
+    });
+
+    test('never collapses below 1 pt', () {
+      final rect = IsmLiveSpotlightLayout.stageRect(
+        viewport: const Size(10, 100),
+        topPad: 90,
+        padding: const EdgeInsets.all(8),
+        bottomInset: 60,
+      );
+      expect(rect.width, 1);
+      expect(rect.height, 1);
+    });
+  });
 }
