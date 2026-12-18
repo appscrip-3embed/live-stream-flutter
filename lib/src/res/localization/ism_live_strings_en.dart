@@ -265,6 +265,11 @@ const Map<String, String> ismLiveStringsEn = {
   'insufficientGiftBalance':
       'Balance is not sufficient to send gift\n Add coins to the wallet ',
   'noPlayableRecordingUrl': 'No playable recording URL for this stream',
+  'rotateToPortrait': 'Rotate to portrait',
+  'portraitOnlyVideoPaused':
+      'Live streams are portrait only. Your video is paused until you hold your phone upright.',
+  'portraitOnlyHint':
+      'Live streams are portrait only. Hold your phone upright to go live.',
   'removeModeratorConfirm':
       'Are you sure you want to remove %s as moderator?',
   'timeoutErrorTitle': 'Timeout Error',
@@ -320,4 +325,17 @@ const Map<String, String> ismLiveStringsEn = {
   'deletedMessageFormat': '%s Deleted Message',
   'alreadyLiveOnAnotherDevice':
       "It looks like you're already live from another device. Do you want to stop that stream?",
+  // Spotlight co-host grid
+  'coHostBadge': 'HOST',
+  'moreOnAudio': 'more on audio',
+  'cameraOff': 'Camera off',
+  'backToDefault': 'Back to default',
+  'everyoneOnThisLive': 'Everyone on this live',
+  'onScreen': 'On screen',
+  'onAudio': 'On audio',
+  'watch': 'Watch',
+  'watching': 'Watching',
+  'micOn': 'Mic on',
+  'muted': 'Muted',
+  'done': 'Done',
 };

@@ -87,6 +87,17 @@ typedef StreamBackPressCallback = void Function(
   bool isSchedule,
 );
 
+/// Builder for the prompt shown when a publisher holds the phone in landscape.
+///
+/// Streams are portrait only: while the phone is sideways the SDK pauses the
+/// publisher's camera and shows this prompt. [videoPaused] is `true` on the
+/// live stream screen (camera paused) and `false` on the Go Live preview.
+/// Return `null` to use the default prompt.
+typedef PortraitRequiredBuilder = Widget? Function(
+  BuildContext context,
+  bool videoPaused,
+);
+
 /// Configuration for the live stream screen UI.
 ///
 /// Set via `IsmLiveApp.configureInterface(streamScreenConfigure: ...)`.
@@ -118,6 +129,7 @@ class IsmLiveStreamScreenConfigure {
     this.heartBatchFlushCallback,
     this.useGridLayoutForMultipleParticipants,
     this.showParticipantFullNamesInPublisherGrid,
+    this.publisherGridConfig,
     this.streamBottomWidgetBuilder,
     this.streamHeaderTimerTrailingWidgetBuilder,
     this.streamHeaderInfoSectionBuilder,
@@ -131,6 +143,8 @@ class IsmLiveStreamScreenConfigure {
     this.showHostProfileAddIcon = false,
     this.onStreamBackPress,
     this.showGiftMessagesInChat = false,
+    this.orientationsAfterStream,
+    this.portraitRequiredBuilder,
   });
 
   final IsmLiveStreamHeaderBuilder? streamHeader;
@@ -189,6 +203,14 @@ class IsmLiveStreamScreenConfigure {
 
   /// When `true`, publisher tiles show participant full names.
   final bool? showParticipantFullNamesInPublisherGrid;
+
+  /// Adaptive (WhatsApp-call style) grid configuration: tile spacing, rounded
+  /// corners, host focus / highlight, row distribution and tile overlays.
+  ///
+  /// Only applied when [useGridLayoutForMultipleParticipants] is `true`.
+  /// When `null`, the legacy fixed-column grid is used. PK battles and RTMP
+  /// streams always keep their dedicated layouts.
+  final IsmLivePublisherGridConfig? publisherGridConfig;
 
   Alignment get resolvedStreamHeaderPosition =>
       streamHeaderPosition ?? Alignment.topLeft;
@@ -281,6 +303,19 @@ class IsmLiveStreamScreenConfigure {
   /// icon. When `null`, the SDK runs its default end-stream flow.
   final StreamBackPressCallback? onStreamBackPress;
 
+  /// Orientations applied when the SDK releases its portrait lock (after the
+  /// Go Live preview or a publishing session ends).
+  ///
+  /// The SDK locks the UI to portrait while the user is previewing or
+  /// publishing. Defaults to `[]`, which hands control back to the app's
+  /// Info.plist / AndroidManifest settings. Set this if your app restricts
+  /// orientations in code with `SystemChrome.setPreferredOrientations`.
+  final List<DeviceOrientation>? orientationsAfterStream;
+
+  /// Replaces the default "rotate to portrait" prompt. See
+  /// [PortraitRequiredBuilder].
+  final PortraitRequiredBuilder? portraitRequiredBuilder;
+
   IsmLiveStreamScreenConfigure copyWith({
     IsmLiveStreamHeaderBuilder? streamHeader,
     IsmLiveStreamBottomBuilder? streamBottomBuilder,
@@ -308,6 +343,7 @@ class IsmLiveStreamScreenConfigure {
     HeartBatchFlushCallback? heartBatchFlushCallback,
     bool? useGridLayoutForMultipleParticipants,
     bool? showParticipantFullNamesInPublisherGrid,
+    IsmLivePublisherGridConfig? publisherGridConfig,
     StreamBottomWidgetBuilder? streamBottomWidgetBuilder,
     StreamHeaderTimerTrailingWidgetBuilder?
         streamHeaderTimerTrailingWidgetBuilder,
@@ -322,6 +358,8 @@ class IsmLiveStreamScreenConfigure {
     bool? showHostProfileAddIcon,
     StreamBackPressCallback? onStreamBackPress,
     bool? showGiftMessagesInChat,
+    List<DeviceOrientation>? orientationsAfterStream,
+    PortraitRequiredBuilder? portraitRequiredBuilder,
   }) =>
       IsmLiveStreamScreenConfigure(
         streamHeader: streamHeader ?? this.streamHeader,
@@ -368,6 +406,7 @@ class IsmLiveStreamScreenConfigure {
         showParticipantFullNamesInPublisherGrid:
             showParticipantFullNamesInPublisherGrid ??
                 this.showParticipantFullNamesInPublisherGrid,
+        publisherGridConfig: publisherGridConfig ?? this.publisherGridConfig,
         streamBottomWidgetBuilder:
             streamBottomWidgetBuilder ?? this.streamBottomWidgetBuilder,
         streamHeaderTimerTrailingWidgetBuilder:
@@ -393,6 +432,10 @@ class IsmLiveStreamScreenConfigure {
         onStreamBackPress: onStreamBackPress ?? this.onStreamBackPress,
         showGiftMessagesInChat:
             showGiftMessagesInChat ?? this.showGiftMessagesInChat,
+        orientationsAfterStream:
+            orientationsAfterStream ?? this.orientationsAfterStream,
+        portraitRequiredBuilder:
+            portraitRequiredBuilder ?? this.portraitRequiredBuilder,
       );
 
   /// Resolves whether the send icon is inside the input field.

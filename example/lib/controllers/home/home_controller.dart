@@ -8,6 +8,7 @@ import 'package:appscrip_live_stream_component_example/models/models.dart';
 import 'package:appscrip_live_stream_component_example/res/res.dart';
 import 'package:appscrip_live_stream_component_example/utils/utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class _ExampleAnalyticsDelegate extends IsmLiveAnalyticsDelegate {
@@ -76,10 +77,33 @@ class HomeController extends GetxController {
       productionMode: true,
       excludeGuestUsers: true,
       streamScreenConfigure: IsmLiveStreamScreenConfigure(
+        // Matches main.dart: the app is portrait-only in code, so restore
+        // that (not Info.plist's landscape) when the SDK releases its lock.
+        orientationsAfterStream: const [
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ],
         showGiftMessagesInChat: true,
         showStreamMemberCount: true,
         useGridLayoutForMultipleParticipants: true,
         showParticipantFullNamesInPublisherGrid: true,
+        // Spotlight co-host grid: host in a big tile at the bottom, up to 6
+        // co-hosts above it, "+N" for the rest (live on audio).
+        publisherGridConfig: const IsmLivePublisherGridConfig(
+          tileSpacing: 6,
+          tileBorderRadius: 14,
+          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          // maxVideoTiles: 4, // "+N" from the 4th co-host
+          // tileOverlayBuilder: (context, info) => info.isHost
+          //     ? const Align(
+          //         alignment: Alignment.topRight,
+          //         child: Padding(
+          //           padding: EdgeInsets.all(8),
+          //           child: Icon(Icons.star, color: Colors.amber),
+          //         ),
+          //       )
+          //     : null,
+        ),
         scheduleStreamCenterOverlayBuilder: _buildScheduleCenterOverlay,
         hostTopProfileClickCallback: (context, isHost, userIdentifier, name,
                 imageUrl, description) async =>

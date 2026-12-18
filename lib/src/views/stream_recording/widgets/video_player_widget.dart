@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:appscrip_live_stream_component/src/live_delegate.dart';
 import 'package:appscrip_live_stream_component/src/res/constants/string_contants.dart';
 import 'package:appscrip_live_stream_component/src/views/stream_recording/recording_video_cache_manager.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -26,8 +27,9 @@ class IsmLiveRecordingAutoVideoPlayer extends StatefulWidget {
 
   /// Optional poster image shown behind the spinner while the controller is
   /// still initializing (especially helpful for long videos on slow networks
-  /// where the user would otherwise stare at a black frame). When null or on
-  /// load failure the background falls back to black.
+  /// where the user would otherwise stare at a black frame), and behind the
+  /// retry UI when the video fails to load. When null, empty, or if the image
+  /// itself fails to load, the background falls back to black.
   final String? thumbnailUrl;
   final bool isMuted;
   final void Function(Duration total, Duration position)? onProgress;
@@ -547,6 +549,9 @@ class _IsmLiveRecordingAutoVideoPlayerState
         child: Stack(
           fit: StackFit.expand,
           children: [
+            // Shared by the loading and error states so the cover doesn't
+            // flicker when moving between them (e.g. failed -> retry).
+            if (!isReady) _buildPosterBackdrop(),
             if (isReady)
               _buildVideoContent(controller)
             else if (hasLoadError)
@@ -560,36 +565,34 @@ class _IsmLiveRecordingAutoVideoPlayerState
     );
   }
 
-  /// Loading state shown while the controller is still initializing.
+  /// Cover image drawn behind the spinner and the retry UI.
   ///
-  /// Uses `widget.thumbnailUrl` as a poster behind a translucent scrim and the
-  /// existing spinner so long-video first-frame waits don't look like a stuck
-  /// black screen. Falls back to plain black on missing / broken thumbnail.
-  Widget _buildLoadingUi() {
-    final thumbnailUrl = widget.thumbnailUrl;
-    final hasThumbnail = thumbnailUrl != null && thumbnailUrl.isNotEmpty;
+  /// Uses [CachedNetworkImageProvider] so it shares the cache filled by the
+  /// stream listing cards: a cover already seen there paints immediately, and
+  /// can still show when the video failed because the network dropped. Falls
+  /// back to plain black on a missing / broken thumbnail.
+  Widget _buildPosterBackdrop() {
+    final thumbnailUrl = widget.thumbnailUrl?.trim() ?? '';
+    if (thumbnailUrl.isEmpty) return const SizedBox.shrink();
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (hasThumbnail)
-          Image.network(
-            thumbnailUrl,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            errorBuilder: (_, __, ___) =>
-                const ColoredBox(color: Colors.black),
-            loadingBuilder: (_, child, progress) =>
-                progress == null ? child : const ColoredBox(color: Colors.black),
-          ),
-        // Translucent scrim keeps the spinner / progress bar legible even on
+        Image(
+          image: CachedNetworkImageProvider(thumbnailUrl),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+        ),
+        // Translucent scrim keeps the spinner / retry text legible even on
         // very bright thumbnails.
         const ColoredBox(color: Color(0x66000000)),
-        const Center(
-          child: CircularProgressIndicator(color: Colors.white),
-        ),
       ],
     );
   }
+
+  Widget _buildLoadingUi() => const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
 
   /// Thin progress bar pinned to the bottom showing how much of the file has
   /// been buffered, expressed as a fraction of total duration. Indeterminate

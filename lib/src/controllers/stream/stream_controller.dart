@@ -34,6 +34,7 @@ part 'mixins/ongoing_mixin_disconnect.dart';
 part 'mixins/ongoing_mixin_participants.dart';
 part 'mixins/ongoing_mixin_scroll.dart';
 part 'mixins/ongoing_mixin_social.dart';
+part 'mixins/orientation_guard_mixin.dart';
 part 'mixins/restream_mixin.dart';
 part 'mixins/sheet_mixin.dart';
 
@@ -58,6 +59,7 @@ class IsmLiveStreamController extends GetxController
         StreamOngoingScrollMixin,
         StreamMessageMixin,
         StreamSheetMixin,
+        StreamOrientationGuardMixin,
         RestreamMixin {
   IsmLiveStreamController(this.viewModel);
 
@@ -968,6 +970,9 @@ class IsmLiveStreamController extends GetxController
     pkcontroller.pkGustValue = 0;
     pkcontroller.pkBattleStarted = false;
 
+    // Stop the publisher portrait guard and release the orientation lock.
+    stopOrientationGuard();
+
     // Clear timers
     streamTimer?.cancel();
     streamTimer = null;
@@ -1143,10 +1148,19 @@ class IsmLiveStreamController extends GetxController
       if (room == null || room?.localParticipant == null) {
         return;
       }
+      startOrientationGuard();
+      if (isLandscapeBlocked.value) {
+        // Phone is sideways: start audio only; camera comes on when upright.
+        _deferCameraUntilPortrait();
+        await room!.localParticipant!.setMicrophoneEnabled(true);
+        return;
+      }
       await Future.wait([
         room!.localParticipant!.setCameraEnabled(true),
         room!.localParticipant!.setMicrophoneEnabled(true),
       ]);
+      // Orientation may have flipped while the camera was starting.
+      await enforcePortraitGuard();
     } catch (e) {
       IsmLiveLog.error(e);
     }
@@ -1160,6 +1174,9 @@ class IsmLiveStreamController extends GetxController
       return;
     }
     videoOn = value ?? !videoOn;
+    if (await _handleVideoToggleWhileLandscape(videoOn)) {
+      return;
+    }
     try {
       await participant.setCameraEnabled(videoOn);
       // Update UI to reflect the change

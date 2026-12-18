@@ -8,6 +8,12 @@ public class AppscripLiveStreamComponentPlugin: NSObject, FlutterPlugin {
     let channel = FlutterMethodChannel(name: "appscrip_live_stream_component", binaryMessenger: registrar.messenger())
     let instance = AppscripLiveStreamComponentPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
+
+    let orientationChannel = FlutterEventChannel(
+      name: "appscrip_live_stream_component/device_orientation",
+      binaryMessenger: registrar.messenger()
+    )
+    orientationChannel.setStreamHandler(IsmLiveDeviceOrientationStreamHandler())
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -115,4 +121,66 @@ public class AppscripLiveStreamComponentPlugin: NSObject, FlutterPlugin {
   }
 
 
+}
+
+// MARK: - Physical device orientation
+
+/// Streams the *physical* device orientation, independent of the app's
+/// supported interface orientations.
+///
+/// WebRTC's `RTCCameraVideoCapturer` rotates published frames from
+/// `UIDevice.current.orientation`, so a portrait-locked UI can still publish
+/// landscape video. Listening to the same signal lets Dart pause the camera
+/// at the moment the frames would turn sideways.
+final class IsmLiveDeviceOrientationStreamHandler: NSObject, FlutterStreamHandler {
+  private var eventSink: FlutterEventSink?
+  private var observer: NSObjectProtocol?
+  private var lastSent: String?
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    eventSink = events
+    let start = {
+      UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+      self.observer = NotificationCenter.default.addObserver(
+        forName: UIDevice.orientationDidChangeNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.emitCurrentOrientation()
+      }
+      self.emitCurrentOrientation()
+    }
+    if Thread.isMainThread { start() } else { DispatchQueue.main.async(execute: start) }
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    let stop = {
+      if let observer = self.observer {
+        NotificationCenter.default.removeObserver(observer)
+        self.observer = nil
+        UIDevice.current.endGeneratingDeviceOrientationNotifications()
+      }
+      self.eventSink = nil
+      self.lastSent = nil
+    }
+    if Thread.isMainThread { stop() } else { DispatchQueue.main.async(execute: stop) }
+    return nil
+  }
+
+  private func emitCurrentOrientation() {
+    let value: String
+    switch UIDevice.current.orientation {
+    case .portrait: value = "portraitUp"
+    case .portraitUpsideDown: value = "portraitDown"
+    // UIDeviceOrientation.landscapeLeft = home button on the right.
+    case .landscapeLeft: value = "landscapeLeft"
+    case .landscapeRight: value = "landscapeRight"
+    // faceUp / faceDown / unknown: WebRTC keeps the previous rotation, so do we.
+    default: return
+    }
+    guard value != lastSent else { return }
+    lastSent = value
+    eventSink?(value)
+  }
 }

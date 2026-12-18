@@ -276,6 +276,11 @@ const Map<String, String> ismLiveStringsFr = {
       'Solde insuffisant pour envoyer un cadeau\n Ajoutez des pièces au portefeuille ',
   'noPlayableRecordingUrl':
       'Aucune URL d\'enregistrement lisible pour ce stream',
+  'rotateToPortrait': 'Passez en mode portrait',
+  'portraitOnlyVideoPaused':
+      'Les lives sont uniquement en portrait. Votre vidéo est en pause jusqu\'à ce que vous teniez votre téléphone à la verticale.',
+  'portraitOnlyHint':
+      'Les lives sont uniquement en portrait. Tenez votre téléphone à la verticale pour passer en direct.',
   'removeModeratorConfirm':
       'Êtes-vous sûr de vouloir retirer %s comme modérateur ?',
   'timeoutErrorTitle': 'Erreur de délai d\'attente',
@@ -331,4 +336,17 @@ const Map<String, String> ismLiveStringsFr = {
   'deletedMessageFormat': '%s Message supprimé',
   'alreadyLiveOnAnotherDevice':
       'Il semble que vous soyez déjà en direct depuis un autre appareil. Voulez-vous arrêter ce stream ?',
+  // Spotlight co-host grid
+  'coHostBadge': 'HÔTE',
+  'moreOnAudio': 'de plus en audio',
+  'cameraOff': 'Caméra coupée',
+  'backToDefault': 'Vue par défaut',
+  'everyoneOnThisLive': 'Tout le monde sur ce live',
+  'onScreen': 'À l\'écran',
+  'onAudio': 'En audio',
+  'watch': 'Regarder',
+  'watching': 'En cours',
+  'micOn': 'Micro activé',
+  'muted': 'Micro coupé',
+  'done': 'Terminé',
 };

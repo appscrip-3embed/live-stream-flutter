@@ -13,5 +13,6 @@ export 'no_video.dart';
 export 'participant.dart';
 export 'participant_info.dart';
 export 'pick_image_bottom_sheet.dart';
+export 'portrait_required_overlay.dart';
 export 'radio_tile.dart';
 export 'tap_handler.dart';

@@ -248,6 +248,9 @@ class IsmLiveStrings {
   static String get coinBalance => _t('coinBalance');
   static String get insufficientGiftBalance => _t('insufficientGiftBalance');
   static String get noPlayableRecordingUrl => _t('noPlayableRecordingUrl');
+  static String get rotateToPortrait => _t('rotateToPortrait');
+  static String get portraitOnlyVideoPaused => _t('portraitOnlyVideoPaused');
+  static String get portraitOnlyHint => _t('portraitOnlyHint');
   static String removeModeratorConfirm(String name) =>
       _t('removeModeratorConfirm').replaceFirst('%s', name);
   static String get timeoutErrorTitle => _t('timeoutErrorTitle');
@@ -322,4 +325,18 @@ class IsmLiveStrings {
       _t('deletedMessageFormat').replaceFirst('%s', body);
   static String get alreadyLiveOnAnotherDevice =>
       _t('alreadyLiveOnAnotherDevice');
+
+  // Spotlight co-host grid
+  static String get coHostBadge => _t('coHostBadge');
+  static String get moreOnAudio => _t('moreOnAudio');
+  static String get cameraOff => _t('cameraOff');
+  static String get backToDefault => _t('backToDefault');
+  static String get everyoneOnThisLive => _t('everyoneOnThisLive');
+  static String get onScreen => _t('onScreen');
+  static String get onAudio => _t('onAudio');
+  static String get watch => _t('watch');
+  static String get watching => _t('watching');
+  static String get micOn => _t('micOn');
+  static String get muted => _t('muted');
+  static String get done => _t('done');
 }

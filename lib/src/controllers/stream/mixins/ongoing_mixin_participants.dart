@@ -562,6 +562,11 @@ mixin StreamOngoingParticipantsMixin
   /// Gets the actual video status from the room's local participant
   /// Checks if video track is published and enabled (not muted)
   bool _getActualVideoStatus() {
+    // Camera is muted only because the phone is in landscape: report the
+    // user's intent so the toggle doesn't flip to "off".
+    if (_controller.isVideoPausedForOrientation) {
+      return _controller.videoOn;
+    }
     try {
       final room = _controller.room;
       if (room == null || room.localParticipant == null) {

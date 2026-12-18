@@ -276,6 +276,11 @@ const Map<String, String> ismLiveStringsPt = {
       'Saldo insuficiente para enviar presente\n Adicione moedas à carteira ',
   'noPlayableRecordingUrl':
       'Nenhuma URL de gravação reproduzível para este stream',
+  'rotateToPortrait': 'Gire para o modo retrato',
+  'portraitOnlyVideoPaused':
+      'As lives são apenas em modo retrato. Seu vídeo está pausado até você segurar o celular na vertical.',
+  'portraitOnlyHint':
+      'As lives são apenas em modo retrato. Segure o celular na vertical para entrar ao vivo.',
   'removeModeratorConfirm':
       'Tem certeza de que deseja remover %s como moderador?',
   'timeoutErrorTitle': 'Erro de tempo esgotado',
@@ -331,4 +336,17 @@ const Map<String, String> ismLiveStringsPt = {
   'deletedMessageFormat': '%s Mensagem excluída',
   'alreadyLiveOnAnotherDevice':
       'Parece que você já está ao vivo em outro dispositivo. Deseja encerrar essa transmissão?',
+  // Spotlight co-host grid
+  'coHostBadge': 'HOST',
+  'moreOnAudio': 'a mais no áudio',
+  'cameraOff': 'Câmera desligada',
+  'backToDefault': 'Voltar ao padrão',
+  'everyoneOnThisLive': 'Todos nesta live',
+  'onScreen': 'Na tela',
+  'onAudio': 'No áudio',
+  'watch': 'Assistir',
+  'watching': 'Assistindo',
+  'micOn': 'Microfone ligado',
+  'muted': 'Sem áudio',
+  'done': 'Concluído',
 };

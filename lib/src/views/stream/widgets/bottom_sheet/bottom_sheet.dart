@@ -1,6 +1,7 @@
 export 'add_moderators_list_bottom_sheet.dart';
 export 'analytics_bottom_sheet.dart';
 export 'chat_bottom_sheet.dart';
+export 'co_host_people_sheet.dart';
 export 'copublisher_request_sheet.dart';
 export 'copublisher_sheet.dart';
 export 'cover_photo_options_sheet.dart';
