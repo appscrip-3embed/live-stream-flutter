@@ -24,4 +24,5 @@ part 'delegate/live_delegate_coins_configure.dart';
 part 'delegate/live_delegate_back_button.dart';
 part 'delegate/live_delegate_stream_screen_configure.dart';
 part 'delegate/live_delegate_publisher_grid_config.dart';
+part 'delegate/live_delegate_co_host_sheet_theme.dart';
 part 'delegate/live_delegate_golive_screen_configure.dart';

@@ -12,6 +12,9 @@ class IsmLiveMemberDetailsModel {
   final num joinTime;
   final bool isPublishing;
   final bool isAdmin;
+
+  /// Set by the server after a host / moderator mute (`PUT member/mute`).
+  final bool isMuted;
   IsmLiveMemberDetailsModel({
     required this.userProfileImageUrl,
     required this.userName,
@@ -21,6 +24,7 @@ class IsmLiveMemberDetailsModel {
     required this.joinTime,
     required this.isPublishing,
     required this.isAdmin,
+    this.isMuted = false,
   });
 
   /// Display full name: metadata first/last when either is non-empty, else root [userName].
@@ -60,6 +64,7 @@ class IsmLiveMemberDetailsModel {
     num? joinTime,
     bool? isPublishing,
     bool? isAdmin,
+    bool? isMuted,
   }) =>
       IsmLiveMemberDetailsModel(
         userProfileImageUrl: userProfileImageUrl ?? this.userProfileImageUrl,
@@ -70,6 +75,7 @@ class IsmLiveMemberDetailsModel {
         joinTime: joinTime ?? this.joinTime,
         isPublishing: isPublishing ?? this.isPublishing,
         isAdmin: isAdmin ?? this.isAdmin,
+        isMuted: isMuted ?? this.isMuted,
       );
 
   Map<String, dynamic> toMap() => <String, dynamic>{
@@ -81,6 +87,7 @@ class IsmLiveMemberDetailsModel {
         'joinTime': joinTime,
         'isPublishing': isPublishing,
         'isAdmin': isAdmin,
+        if (isMuted) 'isMuted': isMuted,
       };
 
   factory IsmLiveMemberDetailsModel.fromMap(Map<String, dynamic> map) =>
@@ -94,6 +101,7 @@ class IsmLiveMemberDetailsModel {
         joinTime: map['joinTime'] as num? ?? 0,
         isPublishing: map['isPublishing'] as bool,
         isAdmin: map['isAdmin'] as bool,
+        isMuted: map['isMuted'] as bool? ?? false,
       );
 
   String toJson() => json.encode(toMap());
@@ -104,7 +112,7 @@ class IsmLiveMemberDetailsModel {
 
   @override
   String toString() =>
-      'MembersDetailsResponce(userProfileImageUrl: $userProfileImageUrl, userName: $userName, userIdentifier: $userIdentifier, userId: $userId, metaData: $metaData, joinTime: $joinTime, isPublishing: $isPublishing, isAdmin: $isAdmin)';
+      'MembersDetailsResponce(userProfileImageUrl: $userProfileImageUrl, userName: $userName, userIdentifier: $userIdentifier, userId: $userId, metaData: $metaData, joinTime: $joinTime, isPublishing: $isPublishing, isAdmin: $isAdmin, isMuted: $isMuted)';
 
   @override
   bool operator ==(covariant IsmLiveMemberDetailsModel other) {
@@ -117,7 +125,8 @@ class IsmLiveMemberDetailsModel {
         other.metaData == metaData &&
         other.joinTime == joinTime &&
         other.isPublishing == isPublishing &&
-        other.isAdmin == isAdmin;
+        other.isAdmin == isAdmin &&
+        other.isMuted == isMuted;
   }
 
   @override
@@ -129,5 +138,6 @@ class IsmLiveMemberDetailsModel {
       metaData.hashCode ^
       joinTime.hashCode ^
       isPublishing.hashCode ^
-      isAdmin.hashCode;
+      isAdmin.hashCode ^
+      isMuted.hashCode;
 }

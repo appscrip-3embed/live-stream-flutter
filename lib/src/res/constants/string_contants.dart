@@ -339,4 +339,45 @@ class IsmLiveStrings {
   static String get micOn => _t('micOn');
   static String get muted => _t('muted');
   static String get done => _t('done');
+
+  // Co-host grid: host controls (Phase 2)
+  static String get layout => _t('layout');
+  static String get stageLayout => _t('stageLayout');
+  static String get stageLayoutSubtitle => _t('stageLayoutSubtitle');
+  static String get spotlightAtBottom => _t('spotlightAtBottom');
+  static String get spotlightAtBottomSub => _t('spotlightAtBottomSub');
+  static String get spotlightOnTop => _t('spotlightOnTop');
+  static String get spotlightOnTopSub => _t('spotlightOnTopSub');
+  static String get spotlightForEveryone => _t('spotlightForEveryone');
+  static String get spotlightForEveryoneSub => _t('spotlightForEveryoneSub');
+  static String get spotlightFromAudioSub => _t('spotlightFromAudioSub');
+  static String get stopSpotlight => _t('stopSpotlight');
+  static String get stopSpotlightSub => _t('stopSpotlightSub');
+  static String get muteMic => _t('muteMic');
+  static String get muteMicSub => _t('muteMicSub');
+  static String get askToUnmute => _t('askToUnmute');
+  static String get askToUnmuteSub => _t('askToUnmuteSub');
+  static String get removeFromLive => _t('removeFromLive');
+  static String get removeFromLiveSub => _t('removeFromLiveSub');
+  static String removeFromLiveConfirm(String name) =>
+      _t('removeFromLiveConfirm').replaceFirst('%s', name);
+  static String get removeFromLiveBody => _t('removeFromLiveBody');
+  static String get remove => _t('remove');
+  static String get coHost => _t('coHost');
+  static String get cameraOn => _t('cameraOn');
+  static String get show => _t('show');
+  static String showOnScreen(String name) =>
+      _t('showOnScreen').replaceFirst('%s', name);
+  static String get whoMovesToAudio => _t('whoMovesToAudio');
+  static String get moveToAudio => _t('moveToAudio');
+  static String get talkingNow => _t('talkingNow');
+  static String get back => _t('back');
+  static String get hostMutedYou => _t('hostMutedYou');
+  static String get hostAskedToUnmute => _t('hostAskedToUnmute');
+  static String get notNow => _t('notNow');
+  static String youMutedMember(String name) =>
+      _t('youMutedMember').replaceFirst('%s', name);
+  static String youAskedMemberToUnmute(String name) =>
+      _t('youAskedMemberToUnmute').replaceFirst('%s', name);
+  static String get somethingWentWrongTryAgain => _t('somethingWentWrongTryAgain');
 }

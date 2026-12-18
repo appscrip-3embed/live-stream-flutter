@@ -238,6 +238,35 @@ class IsmLiveStreamController extends GetxController
   IsmLiveMemberDetailsModel? hostDetails;
   IsmLiveStreamDataModel? streamDetails;
 
+  /// Co-host in the big tile for everyone ("Spotlight for everyone"), set by
+  /// the host and synced through `memberSpotlightStatusChanged`. `null` means
+  /// the default (the host, or the host's screen share).
+  String? spotlightIdentity;
+
+  /// Where the big tile sits on the stage, chosen by the host and synced to
+  /// viewers through the spotlight API's `position` field.
+  IsmLiveSpotlightPosition spotlightPosition = IsmLiveSpotlightPosition.bottom;
+
+  /// Co-hosts the server marks as muted by the host (`isMuted`). Soft mute:
+  /// the co-host may have unmuted themselves since, so this is not the live
+  /// mic state. Used to send "Ask to unmute" correctly.
+  final Set<String> serverMutedIds = <String>{};
+
+  /// Clears the synced co-host stage state. Call when the stream ends or the
+  /// stream view is torn down.
+  void resetCoHostStageState() {
+    spotlightIdentity = null;
+    spotlightPosition = IsmLiveSpotlightPosition.bottom;
+    serverMutedIds.clear();
+  }
+
+  /// A co-host left or was removed: drop their spotlight (everyone goes back
+  /// to the default big tile) and their server mute flag.
+  void clearCoHostStageStateFor(String userId) {
+    if (spotlightIdentity == userId) spotlightIdentity = null;
+    serverMutedIds.remove(userId);
+  }
+
   bool _streamViewLoadedCallbackTriggered = false;
   bool _hasTriggeredOnStreamEnd = false;
   bool _hasClosedStreamView = false;
@@ -1010,6 +1039,7 @@ class IsmLiveStreamController extends GetxController
     streamViewersList.clear();
     liveStreamViewersCount.value = null;
     streamMembersList.clear();
+    resetCoHostStageState();
     analyticsViewers.clear();
     participantTracks.clear();
     participantList.clear();

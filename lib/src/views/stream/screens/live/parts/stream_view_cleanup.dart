@@ -47,6 +47,7 @@ Future<void> ismLiveStreamViewCleanupData(
       controller.streamViewersList.clear();
       controller.liveStreamViewersCount.value = null;
       controller.streamMembersList.clear();
+      controller.resetCoHostStageState();
 
       // Clear gift data
       controller.giftMessages.clear();

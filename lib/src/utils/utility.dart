@@ -38,6 +38,9 @@ class IsmLiveUtility {
     _showClipboardToast(IsmLiveStrings.copiedToClipboard);
   }
 
+  /// Shows a short centred toast.
+  static void showToast(String message) => _showClipboardToast(message);
+
   static void _showClipboardToast(String message) {
     final toastContext = navigatorKey.currentContext;
     Fluttertoast.showToast(

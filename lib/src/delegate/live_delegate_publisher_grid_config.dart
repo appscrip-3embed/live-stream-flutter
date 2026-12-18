@@ -94,6 +94,9 @@ class IsmLivePublisherGridConfig {
     this.enableTapToFocus = true,
     this.showTalkingRing = true,
     this.showOverflowTile = true,
+    this.enableHostControls = true,
+    this.sheetTheme = const IsmLiveCoHostSheetTheme(),
+    this.layoutButtonBuilder,
   })  : assert(maxColumns >= 2, 'maxColumns must be at least 2'),
         assert(hostRowFlex > 0, 'hostRowFlex must be positive'),
         assert(
@@ -184,6 +187,23 @@ class IsmLivePublisherGridConfig {
   /// [maxVideoTiles] co-hosts are shown and the rest are only heard.
   final bool showOverflowTile;
 
+  /// When `true`, the host gets the Phase 2 controls: the Layout button
+  /// (spotlight at the bottom or on top), Spotlight for everyone, Mute mic /
+  /// Ask to unmute, Remove from live, and Show for co-hosts on audio.
+  /// Spotlight and layout are synced to viewers through
+  /// `PUT /streaming/v2/member/spotlight`; mute through `member/mute`.
+  final bool enableHostControls;
+
+  /// Colours, fonts, shapes and icons of the co-host sheets (host controls,
+  /// Layout sheet, "Everyone on this live", the unmute prompt) and of the
+  /// Layout button. See [IsmLiveCoHostSheetTheme].
+  final IsmLiveCoHostSheetTheme sheetTheme;
+
+  /// Replaces the Layout button in the stream header. It is only built when
+  /// the button would show (host, [enableHostControls], at least one
+  /// co-host). Return the SDK's sheet with the `openLayoutSheet` callback.
+  final IsmLiveLayoutButtonBuilder? layoutButtonBuilder;
+
   IsmLivePublisherGridConfig copyWith({
     Axis? twoParticipantAxis,
     int? maxColumns,
@@ -204,6 +224,9 @@ class IsmLivePublisherGridConfig {
     bool? enableTapToFocus,
     bool? showTalkingRing,
     bool? showOverflowTile,
+    bool? enableHostControls,
+    IsmLiveCoHostSheetTheme? sheetTheme,
+    IsmLiveLayoutButtonBuilder? layoutButtonBuilder,
   }) =>
       IsmLivePublisherGridConfig(
         twoParticipantAxis: twoParticipantAxis ?? this.twoParticipantAxis,
@@ -225,6 +248,9 @@ class IsmLivePublisherGridConfig {
         enableTapToFocus: enableTapToFocus ?? this.enableTapToFocus,
         showTalkingRing: showTalkingRing ?? this.showTalkingRing,
         showOverflowTile: showOverflowTile ?? this.showOverflowTile,
+        enableHostControls: enableHostControls ?? this.enableHostControls,
+        sheetTheme: sheetTheme ?? this.sheetTheme,
+        layoutButtonBuilder: layoutButtonBuilder ?? this.layoutButtonBuilder,
       );
 
   /// Tiles per row, top to bottom, for [participantCount] participants, as
@@ -271,6 +297,90 @@ enum IsmLiveSpotlightPosition {
 
   /// Spotlight on top, co-host strip below it.
   top,
+}
+
+/// Synced big-tile state: who is spotlighted for everyone, and where the big
+/// tile sits.
+@immutable
+class IsmLiveSpotlightState {
+  const IsmLiveSpotlightState({
+    this.spotlightId,
+    this.position = IsmLiveSpotlightPosition.bottom,
+  });
+
+  /// Co-host in the big tile for everyone; `null` is the default (the host).
+  final String? spotlightId;
+
+  /// Where the big tile sits on the stage.
+  final IsmLiveSpotlightPosition position;
+
+  /// Value of the spotlight API's `position` field for [position].
+  static String positionToWire(IsmLiveSpotlightPosition position) =>
+      position.name;
+
+  /// Parses the spotlight API's `position` field; `null` when absent or
+  /// unknown, so the current position is kept.
+  static IsmLiveSpotlightPosition? positionFromWire(Object? value) {
+    if (value is! String) return null;
+    for (final p in IsmLiveSpotlightPosition.values) {
+      if (p.name == value.trim().toLowerCase()) return p;
+    }
+    return null;
+  }
+
+  /// The spotlight request that carries this whole state. The big-tile person
+  /// is sent as `memberId` (the host when nobody is spotlighted), so every
+  /// call also restates the position.
+  ({String memberId, bool spotlighted, String position}) toRequest(
+    String hostId,
+  ) {
+    final id = spotlightId;
+    final on = id != null && id.isNotEmpty && id != hostId;
+    return (
+      memberId: on ? id : hostId,
+      spotlighted: on,
+      position: positionToWire(position),
+    );
+  }
+
+  /// Applies a `memberSpotlightStatusChanged` event.
+  ///
+  /// * `spotlighted` for anyone but the host → that member is spotlighted;
+  /// * otherwise, un-spotlighting the host or the current spotlight clears it
+  ///   (un-spotlighting someone else changes nothing);
+  /// * a known `position` replaces the current one.
+  IsmLiveSpotlightState applyEvent({
+    required String memberId,
+    required bool spotlighted,
+    required String? hostId,
+    Object? position,
+  }) {
+    var id = spotlightId;
+    if (spotlighted && memberId.isNotEmpty && memberId != hostId) {
+      id = memberId;
+    } else if (!spotlighted && (memberId == hostId || memberId == id)) {
+      id = null;
+    } else if (spotlighted && memberId == hostId) {
+      id = null;
+    }
+    return IsmLiveSpotlightState(
+      spotlightId: id,
+      position: positionFromWire(position) ?? this.position,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is IsmLiveSpotlightState &&
+      other.spotlightId == spotlightId &&
+      other.position == position;
+
+  @override
+  int get hashCode => Object.hash(spotlightId, position);
+
+  @override
+  String toString() =>
+      'IsmLiveSpotlightState(spotlightId: $spotlightId, position: $position)';
 }
 
 /// Tile rects computed by [IsmLiveSpotlightLayout.compute], relative to the

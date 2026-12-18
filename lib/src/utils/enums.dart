@@ -180,6 +180,8 @@ enum IsmLiveActions {
   memberAdded('memberAdded'),
   memberLeft('memberLeft'),
   memberRemoved('memberRemoved'),
+  memberMuteStatusChanged('memberMuteStatusChanged'),
+  memberSpotlightStatusChanged('memberSpotlightStatusChanged'),
   messageRemoved('messageRemoved'),
   messageReplyRemoved('messageReplyRemoved'),
   messageReplySent('messageReplySent'),

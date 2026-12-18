@@ -582,6 +582,45 @@ class IsmLiveStreamRepository {
     );
   }
 
+  /// Host or moderator mutes / unmutes a co-host (`PUT member/mute`).
+  Future<IsmLiveResponseModel> muteMember({
+    required String streamId,
+    required String memberId,
+    required bool muted,
+  }) =>
+      _apiWrapper.makeRequest(
+        IsmLiveApis.memberMute,
+        type: IsmLiveRequestType.put,
+        payload: {
+          'streamId': streamId,
+          'memberId': memberId,
+          'muted': muted,
+        },
+        headers: IsmLiveUtility.tokenHeader(),
+        showLoader: false,
+      );
+
+  /// Host or moderator broadcasts the big-tile state (`PUT member/spotlight`).
+  /// Signal only: the server stores nothing and publishes MQTT.
+  Future<IsmLiveResponseModel> spotlightMember({
+    required String streamId,
+    required String memberId,
+    required bool spotlighted,
+    String? position,
+  }) =>
+      _apiWrapper.makeRequest(
+        IsmLiveApis.memberSpotlight,
+        type: IsmLiveRequestType.put,
+        payload: {
+          'streamId': streamId,
+          'memberId': memberId,
+          'spotlighted': spotlighted,
+          if (position != null && position.isNotEmpty) 'position': position,
+        },
+        headers: IsmLiveUtility.tokenHeader(),
+        showLoader: false,
+      );
+
   Future<IsmLiveResponseModel> leaveMember({
     required String streamId,
   }) {

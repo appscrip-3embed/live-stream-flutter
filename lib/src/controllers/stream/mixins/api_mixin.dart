@@ -342,6 +342,13 @@ mixin StreamAPIMixin {
     }
 
     _controller.streamMembersList = members;
+    for (final m in members) {
+      if (m.isMuted) {
+        _controller.serverMutedIds.add(m.userId);
+      } else {
+        _controller.serverMutedIds.remove(m.userId);
+      }
+    }
     if (_controller.streamMembersList.isNotEmpty) {
       _controller.hostDetails = _controller.streamMembersList.firstWhere(
         (e) => e.isAdmin,
@@ -983,6 +990,169 @@ mixin StreamAPIMixin {
     }
 
     return res;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Co-host grid host controls (Phase 2)
+  // ---------------------------------------------------------------------------
+
+  /// User id of the stream's host, from the member list, or the current user
+  /// when they are the host.
+  String? get coHostGridHostId =>
+      _controller.hostDetails?.userId ??
+      (_controller.isHost ? _controller.user?.userId : null);
+
+  IsmLiveSpotlightState get _spotlightState => IsmLiveSpotlightState(
+        spotlightId: _controller.spotlightIdentity,
+        position: _controller.spotlightPosition,
+      );
+
+  void _applySpotlightState(IsmLiveSpotlightState state) {
+    _controller.spotlightIdentity = state.spotlightId;
+    _controller.spotlightPosition = state.position;
+    _controller.update([
+      IsmLiveStreamView.updateId,
+      IsmLivePublisherGrid.updateId,
+    ]);
+  }
+
+  /// Sends [next] to everyone with one spotlight call. Applied optimistically;
+  /// rolled back with a toast if the call fails.
+  Future<bool> _sendSpotlightState(IsmLiveSpotlightState next) async {
+    final streamId = _controller.streamId;
+    final hostId = coHostGridHostId;
+    if (streamId == null || hostId == null) return false;
+    final previous = _spotlightState;
+    if (previous == next) return true;
+    _applySpotlightState(next);
+    final req = next.toRequest(hostId);
+    final ok = await _controller.viewModel.spotlightMember(
+      streamId: streamId,
+      memberId: req.memberId,
+      spotlighted: req.spotlighted,
+      position: req.position,
+    );
+    if (!ok && _controller.streamId == streamId) {
+      _applySpotlightState(previous);
+      IsmLiveUtility.showToast(IsmLiveStrings.somethingWentWrongTryAgain);
+    }
+    return ok;
+  }
+
+  /// Host: puts [identity] in the big tile for every viewer, or goes back to
+  /// the default (the host) when `null`.
+  Future<bool> setSpotlight(String? identity) => _sendSpotlightState(
+        IsmLiveSpotlightState(
+          spotlightId: identity == coHostGridHostId ? null : identity,
+          position: _controller.spotlightPosition,
+        ),
+      );
+
+  /// Host: moves the big tile to the bottom or the top for every viewer.
+  Future<bool> setSpotlightPosition(IsmLiveSpotlightPosition position) =>
+      _sendSpotlightState(
+        IsmLiveSpotlightState(
+          spotlightId: _controller.spotlightIdentity,
+          position: position,
+        ),
+      );
+
+  /// Host: mutes [memberId]'s mic (soft mute: they can unmute themselves).
+  Future<bool> muteCoHost(String memberId, {String? name}) async {
+    final streamId = _controller.streamId;
+    if (streamId == null) return false;
+    final ok = await _controller.viewModel.muteMember(
+      streamId: streamId,
+      memberId: memberId,
+      muted: true,
+    );
+    if (ok) {
+      _controller.serverMutedIds.add(memberId);
+      if (name != null && name.isNotEmpty) {
+        IsmLiveUtility.showToast(IsmLiveStrings.youMutedMember(name));
+      }
+    } else {
+      IsmLiveUtility.showToast(IsmLiveStrings.somethingWentWrongTryAgain);
+    }
+    return ok;
+  }
+
+  /// Host: asks [memberId] to unmute. Their mic is never turned on remotely;
+  /// they get a prompt and choose.
+  ///
+  /// The unmute call only publishes MQTT when the server has them muted. If it
+  /// doesn't (they muted themselves), mute first so the unmute is a change.
+  Future<bool> askToUnmute(String memberId, {String? name}) async {
+    final streamId = _controller.streamId;
+    if (streamId == null) return false;
+    var ok = true;
+    if (!_controller.serverMutedIds.contains(memberId)) {
+      ok = await _controller.viewModel.muteMember(
+        streamId: streamId,
+        memberId: memberId,
+        muted: true,
+      );
+    }
+    if (ok) {
+      ok = await _controller.viewModel.muteMember(
+        streamId: streamId,
+        memberId: memberId,
+        muted: false,
+      );
+    }
+    if (ok) {
+      _controller.serverMutedIds.remove(memberId);
+      if (name != null && name.isNotEmpty) {
+        IsmLiveUtility.showToast(IsmLiveStrings.youAskedMemberToUnmute(name));
+      }
+    } else {
+      IsmLiveUtility.showToast(IsmLiveStrings.somethingWentWrongTryAgain);
+    }
+    return ok;
+  }
+
+  /// Handles `memberSpotlightStatusChanged` (every client, the host included).
+  void onMemberSpotlightStatusChanged(Map<String, dynamic> payload) {
+    final next = _spotlightState.applyEvent(
+      memberId: payload['memberId'] as String? ?? '',
+      spotlighted: payload['spotlighted'] == true,
+      hostId: coHostGridHostId,
+      position: payload['position'],
+    );
+    if (next != _spotlightState) _applySpotlightState(next);
+  }
+
+  /// Handles `memberMuteStatusChanged`. The muted co-host's mic is turned off;
+  /// an unmute only prompts them.
+  Future<void> onMemberMuteStatusChanged(Map<String, dynamic> payload) async {
+    final memberId = payload['memberId'] as String? ?? '';
+    final muted = payload['muted'] == true;
+    if (memberId.isEmpty) return;
+    if (muted) {
+      _controller.serverMutedIds.add(memberId);
+    } else {
+      _controller.serverMutedIds.remove(memberId);
+    }
+    final me = _controller.user?.userId;
+    if (me == null || memberId != me || _controller.isHost) {
+      _controller.update([IsmLivePublisherGrid.updateId]);
+      return;
+    }
+    if (muted) {
+      if (_controller.audioOn) {
+        await _controller.toggleAudio(value: false);
+        IsmLiveUtility.showToast(IsmLiveStrings.hostMutedYou);
+      }
+    } else if (!_controller.audioOn) {
+      unawaited(
+        IsmLiveUtility.openBottomSheet<void>(
+          IsmLiveUnmuteRequestSheet(
+            onUnmute: () => _controller.toggleAudio(value: true),
+          ),
+        ),
+      );
+    }
+    _controller.update([IsmLivePublisherGrid.updateId]);
   }
 
 //  Fetches the status of a co-publisher request.

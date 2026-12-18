@@ -992,6 +992,7 @@ class IsmLiveMqttController extends GetxController {
           unawaited(_streamController.handleMessage(message: message));
           _streamController.streamMembersList
               .removeWhere((e) => e.userId == member.userId);
+          _streamController.clearCoHostStageStateFor(member.userId);
           final shouldRevertHostCopublisherRole = _streamController.isHost &&
               !_streamController.isPk &&
               _streamController.userRole?.isCopublisher == true &&
@@ -1027,6 +1028,7 @@ class IsmLiveMqttController extends GetxController {
             unawaited(_streamController.handleMessage(message: message));
             _streamController.streamMembersList
                 .removeWhere((e) => e.userId == memberId);
+            _streamController.clearCoHostStageStateFor(memberId);
             // Same as memberLeft: host keeps isCopublisher after group stream,
             // which hides PK/VS. Clear it once no other members remain.
             final remainingMembers = membersCount?.toInt() ??
@@ -1063,6 +1065,16 @@ class IsmLiveMqttController extends GetxController {
               if (shouldRevertHostCopublisherRole)
                 IsmLiveControlsWidget.updateId,
             ]);
+          }
+          break;
+        case IsmLiveActions.memberSpotlightStatusChanged:
+          if (streamId == _streamController.streamId) {
+            _streamController.onMemberSpotlightStatusChanged(payload);
+          }
+          break;
+        case IsmLiveActions.memberMuteStatusChanged:
+          if (streamId == _streamController.streamId) {
+            await _streamController.onMemberMuteStatusChanged(payload);
           }
           break;
         case IsmLiveActions.profileSwitched:

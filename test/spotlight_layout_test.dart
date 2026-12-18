@@ -175,9 +175,15 @@ void main() {
     expect(config.enableTapToFocus, isTrue);
     expect(config.showTalkingRing, isTrue);
     expect(config.showOverflowTile, isTrue);
-    final copy = config.copyWith(maxVideoTiles: 4, showOverflowTile: false);
+    expect(config.enableHostControls, isTrue);
+    final copy = config.copyWith(
+      maxVideoTiles: 4,
+      showOverflowTile: false,
+      enableHostControls: false,
+    );
     expect(copy.maxVideoTiles, 4);
     expect(copy.showOverflowTile, isFalse);
+    expect(copy.enableHostControls, isFalse);
     expect(copy.tileSpacing, config.tileSpacing);
   });
 

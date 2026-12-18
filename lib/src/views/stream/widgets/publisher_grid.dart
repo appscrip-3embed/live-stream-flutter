@@ -597,8 +597,22 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
   /// Co-host track keys with a video tile, in slot order.
   List<String> _stage = <String>[];
 
-  /// Co-host this device put in the spotlight, if any.
+  /// Track this device put in the big tile (viewer tap-to-focus), if any.
+  /// May be the host's own track when a co-host is spotlighted for everyone.
   String? _focusKey;
+
+  /// Co-host spotlighted for everyone by the host (synced), as a track key.
+  String? _syncedKey;
+
+  /// The host gets the Phase 2 controls instead of tap-to-focus.
+  bool get _hostControls =>
+      widget.config.enableHostControls && widget.controller.isHost;
+
+  String? get _hostId =>
+      widget.controller.hostDetails?.userId ??
+      (widget.controller.isHost ? widget.controller.user?.userId : null);
+
+  static String _identityOfKey(String key) => key.split('|').first;
 
   // Target rects of the last build, in stack coordinates.
   Rect? _spotlightRect;
@@ -634,13 +648,18 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
     if (!(Offset.zero & box.size).contains(local)) return false;
 
     final pill = _pillKey.currentContext?.findRenderObject();
-    if (_focusKey != null &&
+    final pillShown = _hostControls ? _syncedKey != null : _focusKey != null;
+    if (pillShown &&
         pill is RenderBox &&
         pill.attached &&
         pill.hasSize &&
         (pill.localToGlobal(Offset.zero) & pill.size)
             .contains(globalPosition)) {
-      _setFocus(null);
+      if (_hostControls) {
+        unawaited(widget.controller.setSpotlight(null));
+      } else {
+        _setFocus(null);
+      }
       return true;
     }
 
@@ -649,11 +668,32 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
       return true;
     }
 
+    if (_hostControls) {
+      for (final entry in _stripRects.entries) {
+        if (!entry.value.contains(local)) continue;
+        if (_identityOfKey(entry.key) == _hostId) {
+          // The host's own small tile: back to default if someone is
+          // spotlighted, otherwise let the tap toggle the overlays.
+          if (_syncedKey == null) return false;
+          unawaited(widget.controller.setSpotlight(null));
+          return true;
+        }
+        _openManageSheet(entry.key);
+        return true;
+      }
+      if (_syncedKey != null && (_spotlightRect?.contains(local) ?? false)) {
+        unawaited(widget.controller.setSpotlight(null));
+        return true;
+      }
+      return false;
+    }
+
     if (!widget.config.enableTapToFocus) return false;
 
+    final baseKey = _syncedKey ?? _defaultKey;
     for (final entry in _stripRects.entries) {
       if (entry.value.contains(local)) {
-        _setFocus(entry.key == _defaultKey ? null : entry.key);
+        _setFocus(entry.key == baseKey ? null : entry.key);
         return true;
       }
     }
@@ -676,7 +716,8 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
     final controller = widget.controller;
     final tracks = controller.participantList;
     if (tracks.isEmpty) return;
-    final hostId = controller.hostDetails?.userId;
+    final hostId = _hostId;
+    final hostControls = _hostControls;
     final defaultTrack = _defaultSpotlightTrack(tracks, hostId);
     final defaultKey = _trackKey(defaultTrack);
     final onScreenKeys = {defaultKey, ..._stage};
@@ -693,8 +734,14 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
         isHost: isHost,
         isScreenShare: t.isScreenShare,
         onScreen: onScreenKeys.contains(key),
-        isWatching: key == _focusKey,
-        onWatch: key == defaultKey ? null : () => _watch(key),
+        isWatching: !hostControls && key == _focusKey,
+        onWatch: hostControls || key == (_syncedKey ?? defaultKey)
+            ? null
+            : () => _watch(key),
+        onShow: hostControls && !isHost && !onScreenKeys.contains(key)
+            ? () => _openSwapSheet(key)
+            : null,
+        onManage: hostControls && !isHost ? () => _openManageSheet(key) : null,
       );
     }
 
@@ -727,6 +774,92 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
     setState(() => _focusKey = key);
   }
 
+  IsmLiveParticipantTrack? _trackFor(String key) {
+    for (final t in widget.controller.participantList) {
+      if (_trackKey(t) == key) return t;
+    }
+    return null;
+  }
+
+  /// Host: Spotlight for everyone, Mute mic / Ask to unmute, Remove.
+  void _openManageSheet(String key) {
+    final track = _trackFor(key);
+    if (track == null) return;
+    final controller = widget.controller;
+    final identity = track.participant.identity;
+    final name = ParticipantWidget.resolvedDisplayNameForParticipant(
+      track.participant,
+    );
+    final spotlighted = controller.spotlightIdentity == identity;
+    unawaited(
+      IsmLiveUtility.openBottomSheet<void>(
+        IsmLiveCoHostManageSheet(
+          participant: track.participant,
+          name: name,
+          imageUrl: _rtmpProfileImageUrl(controller, track),
+          onScreen: _stage.contains(key) || key == _syncedKey,
+          isSpotlighted: spotlighted,
+          onToggleSpotlight: () =>
+              unawaited(controller.setSpotlight(spotlighted ? null : identity)),
+          onMute: () => unawaited(controller.muteCoHost(identity, name: name)),
+          onAskToUnmute: () =>
+              unawaited(controller.askToUnmute(identity, name: name)),
+          onRemove: () {
+            final streamId = controller.streamId;
+            if (streamId == null) return;
+            unawaited(
+              controller.removeMember(streamId: streamId, memberId: identity),
+            );
+          },
+        ),
+        isScrollController: true,
+      ),
+    );
+  }
+
+  /// Host: "Show X on screen" asks who moves to audio. Local to this device.
+  void _openSwapSheet(String inKey) {
+    final track = _trackFor(inKey);
+    if (track == null) return;
+    final controller = widget.controller;
+    final options = <IsmLiveCoHostSwapOption>[
+      for (final k in _stage)
+        if (k != _syncedKey && _identityOfKey(k) != _hostId)
+          if (_trackFor(k) case final t?)
+            IsmLiveCoHostSwapOption(
+              participant: t.participant,
+              name: ParticipantWidget.resolvedDisplayNameForParticipant(
+                t.participant,
+              ),
+              imageUrl: _rtmpProfileImageUrl(controller, t),
+              onMoveToAudio: () => _showInPlaceOf(inKey, k),
+            ),
+    ];
+    if (options.isEmpty) return;
+    unawaited(
+      IsmLiveUtility.openBottomSheet<void>(
+        IsmLiveCoHostSwapSheet(
+          name: ParticipantWidget.resolvedDisplayNameForParticipant(
+            track.participant,
+          ),
+          options: options,
+          onBack: _openPeopleSheet,
+        ),
+        isScrollController: true,
+      ),
+    );
+  }
+
+  /// Puts [inKey] (on audio) in [outKey]'s strip slot on this device only.
+  /// The co-host spotlighted for everyone is never moved out.
+  void _showInPlaceOf(String inKey, String outKey) {
+    if (!mounted || outKey == _syncedKey) return;
+    if (!_stage.contains(outKey) || _stage.contains(inKey)) return;
+    setState(() {
+      _stage = [for (final k in _stage) k == outKey ? inKey : k];
+    });
+  }
+
   void _scheduleLeaveCleanup(String key) {
     late final Timer timer;
     timer = Timer(_tileFadeOut + const Duration(milliseconds: 30), () {
@@ -743,11 +876,13 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
     required bool isSpotlight,
     required int index,
     required bool showLabels,
+    bool labelOnTop = false,
+    bool showMore = false,
   }) {
     final controller = widget.controller;
     final config = widget.config;
     final participant = track.participant;
-    final hostId = controller.hostDetails?.userId;
+    final hostId = _hostId;
     final isHost = hostId != null && participant.identity == hostId;
     final name = ParticipantWidget.resolvedDisplayNameForParticipant(
       participant,
@@ -792,6 +927,8 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
       showLabel: showLabels && name.isNotEmpty,
       name: name,
       isHostBadge: isHost && !track.isScreenShare,
+      labelOnTop: labelOnTop,
+      showMore: showMore,
       child: video,
     );
   }
@@ -804,7 +941,8 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
     final tracks = controller.participantList;
     if (tracks.isEmpty) return const SizedBox.shrink();
 
-    final hostId = controller.hostDetails?.userId;
+    final hostId = _hostId;
+    final hostControls = _hostControls;
     final defaultTrack = _defaultSpotlightTrack(tracks, hostId);
     final defaultKey = _trackKey(defaultTrack);
     final byKey = <String, IsmLiveParticipantTrack>{
@@ -820,9 +958,24 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
         if (_trackKey(t) != defaultKey) _trackKey(t),
     ];
 
-    if (_focusKey != null && !others.contains(_focusKey)) {
+    // Big tile: the viewer's own focus, else the co-host the host spotlighted
+    // for everyone, else the default (host / shared screen).
+    final syncedId = controller.spotlightIdentity;
+    final syncedCandidate = syncedId == null ? null : '$syncedId|0';
+    final syncedKey = syncedCandidate != null &&
+            syncedCandidate != defaultKey &&
+            byKey.containsKey(syncedCandidate)
+        ? syncedCandidate
+        : null;
+    _syncedKey = syncedKey;
+    final baseKey = syncedKey ?? defaultKey;
+    if (hostControls ||
+        (_focusKey != null &&
+            (!byKey.containsKey(_focusKey) || _focusKey == baseKey))) {
       _focusKey = null;
     }
+    final mainKey = _focusKey ?? baseKey;
+    final overrideKey = mainKey == defaultKey ? null : mainKey;
     final capacity = IsmLiveSpotlightLayout.videoTileCount(
       others.length,
       maxVideoTiles: config.maxVideoTiles,
@@ -832,10 +985,14 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
       order: others,
       previous: _stage,
       capacity: capacity,
-      keep: _focusKey,
+      keep: overrideKey ?? syncedKey,
     );
-    if (_focusKey != null) {
-      stage = IsmLiveSpotlightLayout.ensureOnStage<String>(stage, _focusKey!);
+    if (overrideKey != null) {
+      stage = IsmLiveSpotlightLayout.ensureOnStage<String>(
+        stage,
+        overrideKey,
+        protect: syncedKey == overrideKey ? null : syncedKey,
+      );
     }
     _stage = stage;
     _defaultKey = defaultKey;
@@ -845,10 +1002,11 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
         if (!stage.contains(k)) k,
     ];
     final showOverflow = config.showOverflowTile && offStage.isNotEmpty;
-    final spotlightKey = _focusKey ?? defaultKey;
+    final spotlightKey = mainKey;
     final stripKeys = <String>[
-      for (final k in stage) k == _focusKey ? defaultKey : k,
+      for (final k in stage) k == overrideKey ? defaultKey : k,
     ];
+    final position = controller.spotlightPosition;
 
     // Stage: between the header and the comment box.
     final (:topPad, :layoutViewportHeight) = _gridViewport(
@@ -874,6 +1032,7 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
       stage: stageRect.size,
       stripCount: stripKeys.length + (showOverflow ? 1 : 0),
       gap: config.tileSpacing,
+      position: position,
     );
 
     final spotlightRect = layout.spotlight.shift(stageOrigin);
@@ -936,6 +1095,10 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
               isSpotlight: entry.key == spotlightKey,
               index: indexOf[entry.key] ?? 0,
               showLabels: showLabels,
+              labelOnTop: position == IsmLiveSpotlightPosition.top,
+              showMore: hostControls &&
+                  entry.key != spotlightKey &&
+                  _identityOfKey(entry.key) != hostId,
             ),
           ),
         ),
@@ -954,11 +1117,17 @@ class _SpotlightPublisherGridState extends State<_SpotlightPublisherGrid> {
             ),
           ),
         ),
-      if (_focusKey != null)
+      if (hostControls ? syncedKey != null : _focusKey != null)
         Positioned(
           top: spotlightRect.top + IsmLiveDimens.eight,
-          right: constraints.maxWidth - spotlightRect.right + IsmLiveDimens.eight,
-          child: _BackToDefaultPill(key: _pillKey),
+          right:
+              constraints.maxWidth - spotlightRect.right + IsmLiveDimens.eight,
+          child: _BackToDefaultPill(
+            key: _pillKey,
+            label: hostControls
+                ? IsmLiveStrings.stopSpotlight
+                : IsmLiveStrings.backToDefault,
+          ),
         ),
     ];
 
@@ -991,8 +1160,17 @@ class _SpotlightTile extends StatelessWidget {
     required this.showLabel,
     required this.name,
     required this.isHostBadge,
+    this.labelOnTop = false,
+    this.showMore = false,
     required this.child,
   });
+
+  /// Strip labels move to the top when the spotlight is on top (the bottom of
+  /// the strip sits under the chat).
+  final bool labelOnTop;
+
+  /// Host only: ⋯ hint on co-host tiles (the whole tile opens the sheet).
+  final bool showMore;
 
   final Participant participant;
   final IsmLivePublisherGridConfig config;
@@ -1051,9 +1229,12 @@ class _SpotlightTile extends StatelessWidget {
                 if (showLabel)
                   Positioned(
                     left: IsmLiveDimens.eight,
-                    right: IsmLiveDimens.eight,
-                    top: isSpotlight ? IsmLiveDimens.eight : null,
-                    bottom: isSpotlight ? null : IsmLiveDimens.eight,
+                    right: showMore
+                        ? IsmLiveDimens.eight + IsmLiveDimens.forty
+                        : IsmLiveDimens.eight,
+                    top: isSpotlight || labelOnTop ? IsmLiveDimens.eight : null,
+                    bottom:
+                        isSpotlight || labelOnTop ? null : IsmLiveDimens.eight,
                     child: IgnorePointer(
                       child: Align(
                         alignment: Alignment.centerLeft,
@@ -1062,6 +1243,26 @@ class _SpotlightTile extends StatelessWidget {
                           isHost: isHostBadge,
                           muted: muted,
                           talking: talking,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (showMore)
+                  Positioned(
+                    top: IsmLiveDimens.six,
+                    right: IsmLiveDimens.six,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          IsmLiveCoHostSheetStyle.of(context).moreIcon,
+                          size: 16,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -1305,7 +1506,9 @@ class _OverflowTile extends StatelessWidget {
 }
 
 class _BackToDefaultPill extends StatelessWidget {
-  const _BackToDefaultPill({super.key});
+  const _BackToDefaultPill({super.key, required this.label});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -1327,7 +1530,7 @@ class _BackToDefaultPill extends StatelessWidget {
               ),
               SizedBox(width: IsmLiveDimens.six),
               Text(
-                IsmLiveStrings.backToDefault,
+                label,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: IsmLiveDimens.twelve,

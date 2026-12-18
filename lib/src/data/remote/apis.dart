@@ -90,6 +90,8 @@ class IsmLiveApis {
   static const String eligibleMembers = '$_streaming/members/eligible';
   static const String member = '$_streaming/member';
   static const String leaveMember = '$_streaming/member/leave';
+  static const String memberMute = '$_streaming/member/mute';
+  static const String memberSpotlight = '$_streaming/member/spotlight';
   static const String products = '$_streaming/ecommerce/products';
   // static const String getEndStream = '$_streaming/analytics';
   static const String restreamChannel = '$_streaming/restream/channel';

@@ -76,11 +76,28 @@ All of these have design defaults. Only set the ones you need to change.
 | `padding` | 8 pt on each side | Inset of the tiles from the screen edges, the header and the comment box. |
 | `backgroundColor` | transparent | Colour behind and between the tiles. Transparent lets the blurred stream cover show through. |
 | `stageBottomInset` | 60 pt + bottom safe area | Space below the tiles for the comment box (plus `padding.bottom`). Change it only if you replace the comment box or use `streamBottomWidgetBuilder`. |
+| `respectStreamHeader` | `true` | When `false`, the tiles start at the top of the screen (plus `padding.top`) instead of below the stream header. |
 | `enableTapToFocus` | `true` | Turn off tap-to-focus. |
 | `showTalkingRing` | `true` | Hide the white talking ring. |
 | `showOverflowTile` | `true` | Hide "+N". Co-hosts past the limit are then not shown. |
+| `enableHostControls` | `true` | Turn off the Phase 2 host controls (see below). The host then gets Phase 1 tap-to-focus. |
+| `sheetTheme` | design look | Colours, fonts, shapes and icons of the co-host sheets and the Layout button (see "Styling the sheets"). |
+| `layoutButtonBuilder` | none | Replace the Layout button with your own widget. |
 | `highlightHost`, `hostTileBorder` | 2 pt ring on the big tile | Change or remove the big-tile ring. |
 | `tileOverlayBuilder` | none | Draw your own badges on tiles. `info.isSpotlight` (big tile) and `info.isScreenShare` are new. |
+
+**Space above and below the tiles:**
+- **Top:** the tiles start below the stream header, plus `padding.top`.
+- **Bottom:** they end above the comment box (`stageBottomInset`), plus `padding.bottom`.
+- `padding` takes any `EdgeInsets`, so the sides can stay at 8 while the top and bottom change:
+
+```dart
+publisherGridConfig: const IsmLivePublisherGridConfig(
+  padding: EdgeInsets.fromLTRB(8, 24, 8, 16), // 24 below the header, 16 above the comment box
+),
+```
+
+- **Your own header:** if it is shorter or taller than the SDK's, set `respectStreamHeader: false` and put its height in `padding.top`. The top is then measured from the top of the screen, status bar included.
 
 **Colour:**
 - The HOST badge and the big-tile ring use the live theme's `primaryColor`.
@@ -124,10 +141,100 @@ Use one host phone and co-hosts added through the usual co-publish request flow.
   - RTMP;
   - with `publisherGridConfig` removed, the old grid comes back.
 
-## Not in Phase 1
+## Phase 2: host controls
 
-- **Host controls for everyone:** the Layout button (spotlight bottom/top), "Spotlight for everyone", the host Mute / Ask to unmute / Remove sheet, and "Show" to swap someone on audio onto the screen.
-- **Syncing to viewers:** in Phase 1, focus only changes the phone where someone tapped.
+On by default whenever `publisherGridConfig` is set. Turn them off with `enableHostControls: false`. Only the host gets them; moderators do not, for now.
+
+**Backend:** needs `PUT /streaming/v2/member/mute`, `PUT /streaming/v2/member/spotlight` and the MQTT events `memberMuteStatusChanged` and `memberSpotlightStatusChanged`. No app code is needed.
+
+### What the host gets
+
+- **Layout** button next to the Live timer (only while there is at least one co-host). It sets the big tile at the bottom or on top for everyone. On top, strip labels move to the top of each tile.
+- **Tap a co-host tile** (or ⋯ in "Everyone on this live") to open their sheet:
+  - **Spotlight for everyone / Stop spotlight:** puts them in the big tile on every phone. Spotlighting someone on audio brings them on screen.
+  - **Mute mic:** turns their mic off. This is a soft mute: they can turn it back on themselves.
+  - **Ask to unmute** (when their mic is off): they get a prompt with an Unmute button. Their mic is never turned on remotely.
+  - **Remove from live**, after a confirm step.
+- **Stop spotlight** pill on the big tile, or a tap on the big tile or on the host's own small tile, returns everyone to the default.
+- **Show** (in "Everyone on this live", for co-hosts on audio): swaps them with an on-screen co-host the host picks. This changes the host's phone only.
+
+### Styling the sheets
+
+Every co-host sheet (the host's co-host sheet and its confirm step, Show, Layout, "Everyone on this live", the co-host's unmute prompt) and the Layout button follow `sheetTheme`. Anything you leave out falls back to the live theme (`IsmLiveThemeData`: `backgroundColor`, `primaryColor`, `unselectedTextColor`, `fontFamily`) and then to the design, in light and dark mode. Text styles are merged over the defaults, so you can pass only a colour or a size.
+
+```dart
+publisherGridConfig: IsmLivePublisherGridConfig(
+  sheetTheme: const IsmLiveCoHostSheetTheme(
+    backgroundColor: Color(0xFF1B1B1F),
+    titleColor: Colors.white,
+    subtitleColor: Colors.white70,
+    accentColor: Color(0xFFFF2D55),
+    fontFamily: 'Inter',
+    titleStyle: TextStyle(fontSize: 18),
+    buttonBorderRadius: BorderRadius.all(Radius.circular(24)),
+    layoutDiagramSpotlightColor: Color(0x33FF2D55),
+    layoutButtonIcon: Icons.grid_view_rounded,
+  ),
+),
+```
+
+The groups of settings:
+
+| Group | Settings |
+|---|---|
+| Surface | `backgroundColor`, `borderRadius`, `padding`, `maxHeightFactor`, `showHandle`, `handleColor` |
+| Colours | `titleColor`, `subtitleColor`, `dividerColor`, `accentColor`, `dangerColor`, `iconColor` |
+| Text | `fontFamily`, `titleStyle`, `subtitleStyle`, `actionTitleStyle`, `actionSubtitleStyle`, `sectionHeaderStyle`, `nameStyle`, `statusStyle`, `buttonTextStyle` |
+| Buttons | `buttonHeight`, `buttonBorderRadius`, `primaryButtonForegroundColor`, `secondaryButtonForegroundColor`, `secondaryButtonBorderColor` |
+| People | `avatarSize`, `hostBadgeColor`, `hostBadgeTextStyle` |
+| Icons | `spotlightIcon`, `muteIcon`, `askToUnmuteIcon`, `removeIcon`, `unmuteRequestIcon`, `moreIcon` |
+| Layout sheet | `layoutOptionBorderColor`, `layoutOptionSelectedColor`, `layoutOptionSelectedBackgroundColor`, `layoutOptionBorderRadius`, `layoutDiagramBackgroundColor`, `layoutDiagramSpotlightColor`, `layoutDiagramStripColor`, `layoutOptionTitleStyle`, `layoutOptionSubtitleStyle` |
+| Layout button | `layoutButtonBackgroundColor`, `layoutButtonForegroundColor`, `layoutButtonTextStyle`, `layoutButtonIcon`, `layoutButtonBorderRadius` |
+
+To replace the Layout button entirely, use `layoutButtonBuilder`. It is only called when the button would show, and its callback opens the SDK's layout sheet:
+
+```dart
+layoutButtonBuilder: (context, position, openLayoutSheet) => IconButton(
+  icon: const Icon(Icons.view_quilt_rounded, color: Colors.white),
+  onPressed: openLayoutSheet,
+),
+```
+
+To match the sheets in your own UI, read the resolved values with `IsmLiveCoHostSheetStyle.of(context)`.
+
+### What viewers and co-hosts see
+
+- The big tile and the layout follow the host within about a second.
+- Tap to focus still works and still changes only that phone. "Back to default" returns to the host's choice.
+- A co-host who is muted by the host sees "The host muted you".
+
+### How it syncs
+
+Every Spotlight or Layout change sends one spotlight call with the whole state: `memberId` is the big-tile person (the host when nobody is spotlighted), `spotlighted` is true for a co-host, and `position` is `top` or `bottom`. Every phone, the host's included, applies the MQTT event. The host's phone updates straight away and rolls back with a toast if the call fails.
+
+### Known limitations
+
+- **Late joiners:** the server does not store the spotlight, so someone who joins mid-stream sees the default layout (host in the big tile, at the bottom) until the host's next change.
+- **Ask to unmute** sends a mute followed by an unmute when the server already thinks the co-host is unmuted (for example after they muted themselves), because the backend sends no event for a call that changes nothing. A dedicated "ask to unmute" event from the backend would remove the extra call.
+- **If the spotlighted co-host leaves**, every phone returns to the default.
+
+### Test checklist (Phase 2)
+
+Use one host, 2 or 3 co-hosts and one viewer. `maxVideoTiles: 2` reaches "+N" with fewer phones.
+
+- [ ] **Layout:** Top on the host flips the viewer within about a second, and the labels move.
+- [ ] **Spotlight:** spotlighting a co-host swaps the big tile on every phone. Stop spotlight reverts. Spotlighting someone on audio brings them on screen.
+- [ ] **Viewer focus:** still overrides on the viewer's own phone only.
+- [ ] **Mute:** the co-host's mic goes off and the mic-off icon shows everywhere. The co-host can unmute themselves.
+- [ ] **Ask to unmute:** the co-host gets the prompt, both after a host mute and after muting themselves.
+- [ ] **Remove:** works after the confirm step.
+- [ ] **Show:** swaps on the host's phone only.
+- [ ] **Departures:** if the spotlighted co-host leaves, everyone returns to the default.
+- [ ] **`enableHostControls: false`:** no Layout button, and the host gets tap-to-focus.
+- [ ] **Regression:** the Phase 1 checklist, single host, PK battle and RTMP.
+
+## Still not done
+
 - **Polish:**
   - "Reconnecting…" hold for dropped co-hosts;
   - chat messages such as "Co-host 3 has joined";

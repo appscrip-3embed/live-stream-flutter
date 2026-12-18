@@ -811,6 +811,46 @@ class IsmLiveStreamViewModel {
     }
   }
 
+  Future<bool> muteMember({
+    required String streamId,
+    required String memberId,
+    required bool muted,
+  }) async {
+    try {
+      var res = await _repository.muteMember(
+        streamId: streamId,
+        memberId: memberId,
+        muted: muted,
+      );
+      return !res.hasError;
+    } catch (e, st) {
+      _reportError('muteMember', e, st, streamId: streamId);
+      IsmLiveLog.error(e, st);
+      return false;
+    }
+  }
+
+  Future<bool> spotlightMember({
+    required String streamId,
+    required String memberId,
+    required bool spotlighted,
+    String? position,
+  }) async {
+    try {
+      var res = await _repository.spotlightMember(
+        streamId: streamId,
+        memberId: memberId,
+        spotlighted: spotlighted,
+        position: position,
+      );
+      return !res.hasError;
+    } catch (e, st) {
+      _reportError('spotlightMember', e, st, streamId: streamId);
+      IsmLiveLog.error(e, st);
+      return false;
+    }
+  }
+
   Future<bool> leaveMember({
     required String streamId,
   }) async {

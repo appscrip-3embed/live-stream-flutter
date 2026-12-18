@@ -14,6 +14,8 @@ class IsmLiveCoHostPeopleEntry {
     this.onScreen = false,
     this.isWatching = false,
     this.onWatch,
+    this.onShow,
+    this.onManage,
   });
 
   final Participant participant;
@@ -31,6 +33,14 @@ class IsmLiveCoHostPeopleEntry {
   /// Puts this person in the spotlight on this device. `null` hides the
   /// Watch button (e.g. for whoever already holds the spotlight by default).
   final VoidCallback? onWatch;
+
+  /// Host only: brings this co-host (live on audio) onto the host's screen.
+  /// `null` hides the Show button.
+  final VoidCallback? onShow;
+
+  /// Host only: opens the manage sheet (spotlight, mute, remove). `null`
+  /// hides the ⋯ button.
+  final VoidCallback? onManage;
 }
 
 /// "Everyone on this live": who has a video tile and who is live on audio
@@ -47,12 +57,7 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = context.liveTheme?.backgroundColor ??
-        (isDarkMode ? const Color(0xFF121212) : Colors.white);
-    final textColor = isDarkMode ? Colors.white : Colors.black;
-    final subtitleColor = context.liveTheme?.unselectedTextColor ??
-        (isDarkMode ? const Color(0xFFB0B0B0) : Colors.grey);
+    final s = IsmLiveCoHostSheetStyle.of(context);
 
     Widget header(String text) => Padding(
           padding: EdgeInsets.fromLTRB(
@@ -61,29 +66,16 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
             IsmLiveDimens.sixteen,
             IsmLiveDimens.eight,
           ),
-          child: Text(
-            text,
-            style: TextStyle(
-              color: subtitleColor,
-              fontSize: IsmLiveDimens.twelve,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-            ),
-          ),
+          child: Text(text, style: s.sectionHeaderStyle),
         );
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.8,
+        maxHeight: MediaQuery.of(context).size.height * s.maxHeightFactor,
       ),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(
-            IsmLiveDelegate.bottomSheetBorderRadius?.topLeft.x ??
-                IsmLiveDimens.thirty,
-          ),
-        ),
+        color: s.backgroundColor,
+        borderRadius: s.borderRadius,
       ),
       child: SafeArea(
         top: false,
@@ -91,10 +83,22 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (s.showHandle)
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: EdgeInsets.only(top: IsmLiveDimens.eight),
+                  decoration: BoxDecoration(
+                    color: s.handleColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 IsmLiveDimens.sixteen,
-                IsmLiveDimens.sixteen,
+                s.showHandle ? IsmLiveDimens.eight : IsmLiveDimens.sixteen,
                 IsmLiveDimens.eight,
                 0,
               ),
@@ -103,16 +107,16 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
                   Expanded(
                     child: Text(
                       IsmLiveStrings.everyoneOnThisLive,
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: IsmLiveDimens.sixteen,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: s.titleStyle,
                     ),
                   ),
                   TextButton(
                     onPressed: Get.back,
-                    child: Text(IsmLiveStrings.done),
+                    child: Text(
+                      IsmLiveStrings.done,
+                      style:
+                          s.buttonTextStyle.copyWith(color: s.accentColor),
+                    ),
                   ),
                 ],
               ),
@@ -124,19 +128,11 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
                 children: [
                   header('${IsmLiveStrings.onScreen} · ${onScreen.length}'),
                   for (final e in onScreen)
-                    _PersonRow(
-                      entry: e,
-                      textColor: textColor,
-                      subtitleColor: subtitleColor,
-                    ),
+                    _PersonRow(entry: e, style: s),
                   if (onAudio.isNotEmpty) ...[
                     header('${IsmLiveStrings.onAudio} · ${onAudio.length}'),
                     for (final e in onAudio)
-                      _PersonRow(
-                        entry: e,
-                        textColor: textColor,
-                        subtitleColor: subtitleColor,
-                      ),
+                      _PersonRow(entry: e, style: s),
                   ],
                 ],
               ),
@@ -149,30 +145,20 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
 }
 
 class _PersonRow extends StatelessWidget {
-  const _PersonRow({
-    required this.entry,
-    required this.textColor,
-    required this.subtitleColor,
-  });
+  const _PersonRow({required this.entry, required this.style});
 
   final IsmLiveCoHostPeopleEntry entry;
-  final Color textColor;
-  final Color subtitleColor;
-
-  bool get _micMuted {
-    final pubs = entry.participant.audioTrackPublications;
-    if (pubs.isEmpty) return true;
-    final pub = pubs.first;
-    return pub.track?.muted ?? pub.muted;
-  }
+  final IsmLiveCoHostSheetStyle style;
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.liveTheme?.primaryColor ?? const Color(0xFF006CD8);
+    final s = style;
+    final accent = s.accentColor;
+    final actionStyle = s.buttonTextStyle.copyWith(color: accent);
     return AnimatedBuilder(
       animation: entry.participant,
       builder: (context, _) {
-        final muted = _micMuted;
+        final muted = ismLiveParticipantMicMuted(entry.participant);
         final talking = entry.participant.isSpeaking && !muted;
         final status = [
           muted ? IsmLiveStrings.muted : IsmLiveStrings.micOn,
@@ -202,8 +188,8 @@ class _PersonRow extends StatelessWidget {
                   entry.imageUrl ?? '',
                   name: entry.name,
                   isProfileImage: true,
-                  height: IsmLiveDimens.forty,
-                  width: IsmLiveDimens.forty,
+                  height: s.avatarSize,
+                  width: s.avatarSize,
                   showError: false,
                 ),
               ),
@@ -219,11 +205,7 @@ class _PersonRow extends StatelessWidget {
                             entry.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: IsmLiveDimens.fourteen,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: s.nameStyle,
                           ),
                         ),
                         if (entry.isHost && !entry.isScreenShare) ...[
@@ -234,17 +216,13 @@ class _PersonRow extends StatelessWidget {
                               vertical: IsmLiveDimens.two,
                             ),
                             decoration: BoxDecoration(
-                              color: accent,
+                              color: s.hostBadgeColor,
                               borderRadius:
                                   BorderRadius.circular(IsmLiveDimens.four),
                             ),
                             child: Text(
                               IsmLiveStrings.coHostBadge,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: IsmLiveDimens.ten,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: s.hostBadgeTextStyle,
                             ),
                           ),
                         ],
@@ -263,21 +241,29 @@ class _PersonRow extends StatelessWidget {
                       status,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: subtitleColor,
-                        fontSize: IsmLiveDimens.twelve,
-                      ),
+                      style: s.statusStyle,
                     ),
                   ],
                 ),
               ),
-              if (entry.isWatching)
+              if (entry.onShow != null)
+                OutlinedButton(
+                  onPressed: () {
+                    Get.back<void>();
+                    entry.onShow!();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(color: accent),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(IsmLiveStrings.show, style: actionStyle),
+                )
+              else if (entry.isWatching)
                 Text(
                   IsmLiveStrings.watching,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: IsmLiveDimens.twelve,
-                    fontWeight: FontWeight.w600,
+                  style: actionStyle.copyWith(
+                    fontSize: s.buttonTextStyle.fontSize ?? IsmLiveDimens.twelve,
                   ),
                 )
               else if (entry.onWatch != null)
@@ -291,7 +277,16 @@ class _PersonRow extends StatelessWidget {
                     side: BorderSide(color: accent),
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: Text(IsmLiveStrings.watch),
+                  child: Text(IsmLiveStrings.watch, style: actionStyle),
+                ),
+              if (entry.onManage != null)
+                IconButton(
+                  tooltip: entry.name,
+                  onPressed: () {
+                    Get.back<void>();
+                    entry.onManage!();
+                  },
+                  icon: Icon(s.moreIcon, color: s.iconColor),
                 ),
             ],
           ),

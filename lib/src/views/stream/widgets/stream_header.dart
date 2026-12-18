@@ -404,9 +404,81 @@ class _LiveTimer extends StatelessWidget {
           IsmLiveDimens.boxWidth10,
           trailingWidget,
         ],
+        const IsmLiveStageLayoutButton(),
       ],
     );
   }
+}
+
+/// Host only: opens [IsmLiveStageLayoutSheet] (spotlight at the bottom or on
+/// top). Shown while the spotlight grid is on, with at least one co-host, and
+/// [IsmLivePublisherGridConfig.enableHostControls] is true. Styled by
+/// [IsmLiveCoHostSheetTheme]; replace it with
+/// [IsmLivePublisherGridConfig.layoutButtonBuilder].
+class IsmLiveStageLayoutButton extends StatelessWidget {
+  const IsmLiveStageLayoutButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => GetBuilder<IsmLiveStreamController>(
+        id: IsmLivePublisherGrid.updateId,
+        builder: (controller) => Obx(() {
+          final config =
+              IsmLiveDelegate.streamScreenConfigure.publisherGridConfig;
+          final coHosts = controller.participantList.length - 1;
+          if (config == null ||
+              !config.enableHostControls ||
+              !controller.isHost ||
+              controller.isPk ||
+              coHosts < 1) {
+            return const SizedBox.shrink();
+          }
+          final videoTiles = IsmLiveSpotlightLayout.videoTileCount(
+            coHosts,
+            maxVideoTiles: config.maxVideoTiles,
+            showOverflowTile: config.showOverflowTile,
+          );
+          final stripCount = videoTiles +
+              (config.showOverflowTile && coHosts > videoTiles ? 1 : 0);
+          void openSheet() => IsmLiveUtility.openBottomSheet<void>(
+                IsmLiveStageLayoutSheet(
+                  current: controller.spotlightPosition,
+                  stripCount: stripCount,
+                  onSelected: controller.setSpotlightPosition,
+                ),
+                isScrollController: true,
+              );
+          final custom = config.layoutButtonBuilder;
+          if (custom != null) {
+            return custom(context, controller.spotlightPosition, openSheet);
+          }
+          final s = IsmLiveCoHostSheetStyle.of(context);
+          return Padding(
+            padding: EdgeInsets.only(left: IsmLiveDimens.ten),
+            child: IsmLiveTapHandler(
+              onTap: openSheet,
+              child: Container(
+                padding: IsmLiveDimens.edgeInsets4,
+                decoration: BoxDecoration(
+                  borderRadius: s.layoutButtonBorderRadius,
+                  color: s.layoutButtonBackgroundColor,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      s.layoutButtonIcon,
+                      color: s.layoutButtonForegroundColor,
+                      size: IsmLiveDimens.sixteen,
+                    ),
+                    IsmLiveDimens.boxWidth2,
+                    Text(IsmLiveStrings.layout, style: s.layoutButtonTextStyle),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      );
 }
 
 class IsmLiveStreamMemberCount extends StatelessWidget {
