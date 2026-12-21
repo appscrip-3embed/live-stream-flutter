@@ -1,6 +1,5 @@
 import 'package:appscrip_live_stream_component/appscrip_live_stream_component.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:livekit_client/livekit_client.dart' show Participant;
 
 /// Whether [participant]'s mic is off, read from LiveKit.
@@ -239,7 +238,7 @@ class _IsmLiveCoHostManageSheetState extends State<IsmLiveCoHostManageSheet> {
   bool _confirm = false;
 
   void _run(VoidCallback action) {
-    Get.back<void>();
+    Navigator.of(context).pop();
     action();
   }
 
@@ -293,7 +292,7 @@ class _IsmLiveCoHostManageSheetState extends State<IsmLiveCoHostManageSheet> {
                   Expanded(
                     child: _SheetButton(
                       label: IsmLiveStrings.cancel,
-                      onTap: Get.back<void>,
+                      onTap: () => Navigator.of(context).pop(),
                     ),
                   ),
                   SizedBox(width: IsmLiveDimens.twelve),
@@ -355,7 +354,10 @@ class _IsmLiveCoHostManageSheetState extends State<IsmLiveCoHostManageSheet> {
               ),
             ),
             SizedBox(height: IsmLiveDimens.twelve),
-            _SheetButton(label: IsmLiveStrings.cancel, onTap: Get.back<void>),
+            _SheetButton(
+              label: IsmLiveStrings.cancel,
+              onTap: () => Navigator.of(context).pop(),
+            ),
           ],
         );
       },
@@ -429,7 +431,7 @@ class IsmLiveCoHostSwapSheet extends StatelessWidget {
                       ].join(' · ');
                       return InkWell(
                         onTap: () {
-                          Get.back<void>();
+                          Navigator.of(context).pop();
                           o.onMoveToAudio();
                         },
                         child: Container(
@@ -482,7 +484,7 @@ class IsmLiveCoHostSwapSheet extends StatelessWidget {
         _SheetButton(
           label: IsmLiveStrings.back,
           onTap: () {
-            Get.back<void>();
+            Navigator.of(context).pop();
             onBack?.call();
           },
         ),
@@ -526,7 +528,7 @@ class IsmLiveStageLayoutSheet extends StatelessWidget {
                   label: IsmLiveStrings.spotlightAtBottom,
                   sub: IsmLiveStrings.spotlightAtBottomSub,
                   onTap: () {
-                    Get.back<void>();
+                    Navigator.of(context).pop();
                     onSelected(IsmLiveSpotlightPosition.bottom);
                   },
                 ),
@@ -540,7 +542,7 @@ class IsmLiveStageLayoutSheet extends StatelessWidget {
                   label: IsmLiveStrings.spotlightOnTop,
                   sub: IsmLiveStrings.spotlightOnTopSub,
                   onTap: () {
-                    Get.back<void>();
+                    Navigator.of(context).pop();
                     onSelected(IsmLiveSpotlightPosition.top);
                   },
                 ),
@@ -548,7 +550,10 @@ class IsmLiveStageLayoutSheet extends StatelessWidget {
             ],
           ),
           SizedBox(height: IsmLiveDimens.fourteen),
-          _SheetButton(label: IsmLiveStrings.done, onTap: Get.back<void>),
+          _SheetButton(
+            label: IsmLiveStrings.done,
+            onTap: () => Navigator.of(context).pop(),
+          ),
         ],
       );
 }
@@ -707,7 +712,7 @@ class IsmLiveUnmuteRequestSheet extends StatelessWidget {
             Expanded(
               child: _SheetButton(
                 label: IsmLiveStrings.notNow,
-                onTap: Get.back<void>,
+                onTap: () => Navigator.of(context).pop(),
               ),
             ),
             SizedBox(width: IsmLiveDimens.twelve),
@@ -716,7 +721,7 @@ class IsmLiveUnmuteRequestSheet extends StatelessWidget {
                 label: IsmLiveStrings.unmute,
                 filledColor: s.accentColor,
                 onTap: () {
-                  Get.back<void>();
+                  Navigator.of(context).pop();
                   onUnmute();
                 },
               ),

@@ -1,6 +1,5 @@
 import 'package:appscrip_live_stream_component/appscrip_live_stream_component.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:livekit_client/livekit_client.dart' show Participant;
 
 /// One row of [IsmLiveCoHostPeopleSheet].
@@ -111,7 +110,7 @@ class IsmLiveCoHostPeopleSheet extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: Get.back,
+                    onPressed: () => Navigator.of(context).pop(),
                     child: Text(
                       IsmLiveStrings.done,
                       style:
@@ -249,7 +248,7 @@ class _PersonRow extends StatelessWidget {
               if (entry.onShow != null)
                 OutlinedButton(
                   onPressed: () {
-                    Get.back<void>();
+                    Navigator.of(context).pop();
                     entry.onShow!();
                   },
                   style: OutlinedButton.styleFrom(
@@ -269,7 +268,7 @@ class _PersonRow extends StatelessWidget {
               else if (entry.onWatch != null)
                 OutlinedButton(
                   onPressed: () {
-                    Get.back<void>();
+                    Navigator.of(context).pop();
                     entry.onWatch!();
                   },
                   style: OutlinedButton.styleFrom(
@@ -283,7 +282,7 @@ class _PersonRow extends StatelessWidget {
                 IconButton(
                   tooltip: entry.name,
                   onPressed: () {
-                    Get.back<void>();
+                    Navigator.of(context).pop();
                     entry.onManage!();
                   },
                   icon: Icon(s.moreIcon, color: s.iconColor),
