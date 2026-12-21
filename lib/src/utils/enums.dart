@@ -218,6 +218,10 @@ enum IsmLiveActions {
         IsmLiveActions.memberAdded.value: IsmLiveActions.memberAdded,
         IsmLiveActions.memberLeft.value: IsmLiveActions.memberLeft,
         IsmLiveActions.memberRemoved.value: IsmLiveActions.memberRemoved,
+        IsmLiveActions.memberMuteStatusChanged.value:
+            IsmLiveActions.memberMuteStatusChanged,
+        IsmLiveActions.memberSpotlightStatusChanged.value:
+            IsmLiveActions.memberSpotlightStatusChanged,
         IsmLiveActions.messageRemoved.value: IsmLiveActions.messageRemoved,
         IsmLiveActions.messageReplyRemoved.value:
             IsmLiveActions.messageReplyRemoved,
