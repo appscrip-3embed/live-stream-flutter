@@ -95,6 +95,7 @@ class IsmLivePublisherGridConfig {
     this.showTalkingRing = true,
     this.showOverflowTile = true,
     this.enableHostControls = true,
+    this.defaultSpotlightPosition = IsmLiveSpotlightPosition.bottom,
     this.sheetTheme = const IsmLiveCoHostSheetTheme(),
     this.layoutButtonBuilder,
   })  : assert(maxColumns >= 2, 'maxColumns must be at least 2'),
@@ -194,6 +195,10 @@ class IsmLivePublisherGridConfig {
   /// `PUT /streaming/v2/member/spotlight`; mute through `member/mute`.
   final bool enableHostControls;
 
+  /// Where the big tile sits until the host picks a layout. Defaults to
+  /// [IsmLiveSpotlightPosition.bottom].
+  final IsmLiveSpotlightPosition defaultSpotlightPosition;
+
   /// Colours, fonts, shapes and icons of the co-host sheets (host controls,
   /// Layout sheet, "Everyone on this live", the unmute prompt) and of the
   /// Layout button. See [IsmLiveCoHostSheetTheme].
@@ -225,6 +230,7 @@ class IsmLivePublisherGridConfig {
     bool? showTalkingRing,
     bool? showOverflowTile,
     bool? enableHostControls,
+    IsmLiveSpotlightPosition? defaultSpotlightPosition,
     IsmLiveCoHostSheetTheme? sheetTheme,
     IsmLiveLayoutButtonBuilder? layoutButtonBuilder,
   }) =>
@@ -249,6 +255,8 @@ class IsmLivePublisherGridConfig {
         showTalkingRing: showTalkingRing ?? this.showTalkingRing,
         showOverflowTile: showOverflowTile ?? this.showOverflowTile,
         enableHostControls: enableHostControls ?? this.enableHostControls,
+        defaultSpotlightPosition:
+            defaultSpotlightPosition ?? this.defaultSpotlightPosition,
         sheetTheme: sheetTheme ?? this.sheetTheme,
         layoutButtonBuilder: layoutButtonBuilder ?? this.layoutButtonBuilder,
       );
