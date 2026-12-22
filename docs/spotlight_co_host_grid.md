@@ -81,6 +81,7 @@ All of these have design defaults. Only set the ones you need to change.
 | `showTalkingRing` | `true` | Hide the white talking ring. |
 | `showOverflowTile` | `true` | Hide "+N". Co-hosts past the limit are then not shown. |
 | `enableHostControls` | `true` | Turn off the Phase 2 host controls (see below). The host then gets Phase 1 tap-to-focus. |
+| `defaultSpotlightPosition` | `bottom` | Where the big tile sits until the host picks a layout. |
 | `sheetTheme` | design look | Colours, fonts, shapes and icons of the co-host sheets and the Layout button (see "Styling the sheets"). |
 | `layoutButtonBuilder` | none | Replace the Layout button with your own widget. |
 | `highlightHost`, `hostTileBorder` | 2 pt ring on the big tile | Change or remove the big-tile ring. |
@@ -214,7 +215,7 @@ Every Spotlight or Layout change sends one spotlight call with the whole state: 
 
 ### Known limitations
 
-- **Late joiners:** the server does not store the spotlight, so someone who joins mid-stream sees the default layout (host in the big tile, at the bottom) until the host's next change.
+- **Late joiners:** `GET /streaming/v2/members` returns `isSpotlighted` per member and a top-level `spotlightPosition`. The SDK applies both when it loads the members, so someone who joins mid-stream sees the current stage.
 - **Ask to unmute** sends a mute followed by an unmute when the server already thinks the co-host is unmuted (for example after they muted themselves), because the backend sends no event for a call that changes nothing. A dedicated "ask to unmute" event from the backend would remove the extra call.
 - **If the spotlighted co-host leaves**, every phone returns to the default.
 

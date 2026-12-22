@@ -303,12 +303,14 @@ mixin StreamAPIMixin {
     final isBootstrapMembersFetch =
         skip == 0 && (searchTag == null || searchTag.trim().isEmpty);
 
+    Object? serverPosition;
     Future<List<IsmLiveMemberDetailsModel>> loadMembers() =>
         _controller.viewModel.getStreamMembers(
           streamId: streamId,
           limit: limit,
           skip: skip,
           searchTag: searchTag,
+          onSpotlightPosition: (position) => serverPosition = position,
         );
 
     var members = await loadMembers();
@@ -348,7 +350,15 @@ mixin StreamAPIMixin {
       } else {
         _controller.serverMutedIds.remove(m.userId);
       }
+      // Someone who joins mid-stream gets the current spotlight from here;
+      // later changes come through `memberSpotlightStatusChanged`.
+      if (m.isSpotlighted && !m.isAdmin) {
+        _controller.spotlightIdentity = m.userId;
+      }
     }
+    _controller.spotlightPosition =
+        IsmLiveSpotlightState.positionFromWire(serverPosition) ??
+            _controller.spotlightPosition;
     if (_controller.streamMembersList.isNotEmpty) {
       _controller.hostDetails = _controller.streamMembersList.firstWhere(
         (e) => e.isAdmin,
@@ -370,8 +380,11 @@ mixin StreamAPIMixin {
       // Members failed or empty after retry; still notify so host apps can initialize.
       triggerStreamViewLoadedOnce(null);
     }
-    _controller
-        .update([IsmLiveStreamView.updateId, IsmLiveMembersSheet.updateId]);
+    _controller.update([
+      IsmLiveStreamView.updateId,
+      IsmLiveMembersSheet.updateId,
+      IsmLivePublisherGrid.updateId,
+    ]);
   }
 
 //  Fetches viewers of a particular live stream.

@@ -245,7 +245,12 @@ class IsmLiveStreamController extends GetxController
 
   /// Where the big tile sits on the stage, chosen by the host and synced to
   /// viewers through the spotlight API's `position` field.
-  IsmLiveSpotlightPosition spotlightPosition = IsmLiveSpotlightPosition.bottom;
+  late IsmLiveSpotlightPosition spotlightPosition = _defaultSpotlightPosition;
+
+  IsmLiveSpotlightPosition get _defaultSpotlightPosition =>
+      IsmLiveDelegate.streamScreenConfigure.publisherGridConfig
+          ?.defaultSpotlightPosition ??
+      IsmLiveSpotlightPosition.bottom;
 
   /// Co-hosts the server marks as muted by the host (`isMuted`). Soft mute:
   /// the co-host may have unmuted themselves since, so this is not the live
@@ -256,7 +261,7 @@ class IsmLiveStreamController extends GetxController
   /// stream view is torn down.
   void resetCoHostStageState() {
     spotlightIdentity = null;
-    spotlightPosition = IsmLiveSpotlightPosition.bottom;
+    spotlightPosition = _defaultSpotlightPosition;
     serverMutedIds.clear();
   }
 

@@ -258,11 +258,14 @@ class IsmLiveStreamViewModel {
     }
   }
 
+  /// [onSpotlightPosition] gets the stage layout the server has stored for the
+  /// stream, for people who join mid-stream.
   Future<List<IsmLiveMemberDetailsModel>> getStreamMembers({
     required String streamId,
     required int limit,
     required int skip,
     String? searchTag,
+    void Function(Object? position)? onSpotlightPosition,
   }) async {
     try {
       var res = await _repository.getStreamMembers(
@@ -275,7 +278,9 @@ class IsmLiveStreamViewModel {
         return [];
       }
 
-      var list = jsonDecode(res.data)['members'] as List? ?? [];
+      final data = jsonDecode(res.data) as Map<String, dynamic>;
+      onSpotlightPosition?.call(data['spotlightPosition']);
+      var list = data['members'] as List? ?? [];
 
       return list
           .map((e) =>
