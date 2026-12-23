@@ -777,6 +777,21 @@ class _IsmLiveStreamViewState extends State<_IsmLiveStreamView> {
                               ),
                             ),
                           ),
+                        )
+                      else
+                        // Stream not joined (ended, deleted or join failed):
+                        // the route blocks pop, so keep a way out. Uses the SDK
+                        // button because a custom endButton expects a joined
+                        // stream.
+                        Align(
+                          alignment: IsmLiveApp.endStreamWidgetPosition,
+                          child: IsmLiveEndStreamButton(
+                            onTapExit: () => IsmLiveApp.endStream(
+                              context: context,
+                              isSchedule: widget.isSchedule,
+                              showViewerLeaveDialog: true,
+                            ),
+                          ),
                         ),
                     ],
                   ),

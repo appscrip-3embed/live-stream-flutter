@@ -65,15 +65,11 @@ mixin StreamJoinMixin {
   // Note: Simulcast layers are currently not used; keep the resolver ready
   // for future multi-bitrate setups if needed.
 
-  bool isScheduleStreamNotStartedYet(IsmLiveStreamDataModel stream) {
-    if (stream.isScheduledStream == true &&
-        (stream.streamId == null ||
-            stream.streamId?.isEmpty == true ||
-            stream.streamId?.contains('0000') == true)) {
-      return true;
-    }
-    return false;
-  }
+  /// True for a scheduled stream that has no real stream id yet (null, blank or
+  /// the 24-zero placeholder). Real ids can contain runs of zeros.
+  bool isScheduleStreamNotStartedYet(IsmLiveStreamDataModel stream) =>
+      stream.isScheduledStream == true &&
+      !IsmLiveStreamId.isValid(stream.streamId);
 
 // Initialize the page controller
   void initialize(int index) {
