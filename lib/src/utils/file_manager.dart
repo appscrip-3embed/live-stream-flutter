@@ -79,18 +79,21 @@ class FileManager {
   }
 
   static Future<XFile?> pickDocument([bool pdfOnly = true]) async {
-    var file = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
+    // file_picker 13+: FilePicker.platform removed; pickFiles returns List<PlatformFile>.
+    final files = await FilePicker.pickFiles(
       allowedExtensions: pdfOnly ? ['pdf'] : null,
       type: pdfOnly ? FileType.custom : FileType.any,
-      withData: true,
     );
-    if (file == null || file.files.isEmpty) {
+    if (files.isEmpty) {
       return null;
     }
     try {
-      var platformFile = file.files.first;
-      return XFile(platformFile.path!);
+      final platformFile = files.first;
+      final path = platformFile.path;
+      if (path == null || path.isEmpty) {
+        return null;
+      }
+      return XFile(path);
     } catch (e, st) {
       IsmLiveLog.error(e, st);
       return null;
