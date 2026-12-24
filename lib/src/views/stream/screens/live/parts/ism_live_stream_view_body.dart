@@ -230,7 +230,11 @@ class _IsmLiveStreamViewState extends State<_IsmLiveStreamView> {
 
           unawaited(controller.initAnimation());
 
-          controller.participantList = controller.participantTracks;
+          // Deferred: on a co-host rejoin the replaced view's grid is still
+          // mounted and listening, so writing this during build throws.
+          IsmLiveUtility.updateLater(() {
+            controller.participantList = controller.participantTracks;
+          });
 
           // Defer wakelock so first frame paints immediately for a snappier open.
           unawaited(WakelockPlus.enable());
