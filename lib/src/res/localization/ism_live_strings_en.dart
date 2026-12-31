@@ -110,9 +110,9 @@ const Map<String, String> ismLiveStringsEn = {
   'restreamChannel': 'Restream Channel',
   'restreamOn': 'Restream on',
   'enableStreamOn': 'Enable stream on',
-  'rtmlUrl': 'RTML URL',
+  'rtmlUrl': 'RTMP URL',
   'streamKey': 'Stream key',
-  'enterRtmlUrl': 'Enter RTML URL',
+  'enterRtmlUrl': 'Enter RTMP URL',
   'enterStreamKey': 'Enter Stream key',
   'streamKeyHint': 'Key will be generated after you start a new stream',
   'rtmpStreamInstruction':
