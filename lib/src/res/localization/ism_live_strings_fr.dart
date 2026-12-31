@@ -117,9 +117,9 @@ const Map<String, String> ismLiveStringsFr = {
   'restreamChannel': 'Chaîne de rediffusion',
   'restreamOn': 'Rediffuser sur',
   'enableStreamOn': 'Activer la diffusion sur',
-  'rtmlUrl': 'URL RTML',
+  'rtmlUrl': 'URL RTMP',
   'streamKey': 'Clé de diffusion',
-  'enterRtmlUrl': 'Entrer l\'URL RTML',
+  'enterRtmlUrl': 'Entrer l\'URL RTMP',
   'enterStreamKey': 'Entrer la clé de diffusion',
   'streamKeyHint':
       'La clé sera générée après le démarrage d\'une nouvelle diffusion',
