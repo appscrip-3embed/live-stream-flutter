@@ -117,9 +117,9 @@ const Map<String, String> ismLiveStringsPt = {
   'restreamChannel': 'Canal de retransmissão',
   'restreamOn': 'Retransmitir em',
   'enableStreamOn': 'Ativar transmissão em',
-  'rtmlUrl': 'URL RTML',
+  'rtmlUrl': 'URL RTMP',
   'streamKey': 'Chave de transmissão',
-  'enterRtmlUrl': 'Inserir URL RTML',
+  'enterRtmlUrl': 'Inserir URL RTMP',
   'enterStreamKey': 'Inserir chave de transmissão',
   'streamKeyHint':
       'A chave será gerada após iniciar uma nova transmissão',
